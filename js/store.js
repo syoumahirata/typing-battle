@@ -244,6 +244,7 @@
         favoriteSong: '',
         titleUpdatedAt: 0,
         claimedPresents: [],
+        hiddenPresents: [],
         strippedAt: 0,
         verifiedBadge: '',
         badgeUpdatedAt: 0,
@@ -395,6 +396,7 @@
       gearUsesAt: p.gearUsesAt || 0,
       missions: p.missions || freshMissionData(),
       claimedPresents: p.claimedPresents || [],
+      hiddenPresents: p.hiddenPresents || [],
       strippedAt: p.strippedAt || 0,
       verifiedBadge: p.verifiedBadge || '',
       badgeUpdatedAt: p.badgeUpdatedAt || 0,
@@ -490,6 +492,7 @@
     if (typeof data.profile.favoriteSong !== 'string') data.profile.favoriteSong = '';
     if (typeof data.profile.titleUpdatedAt !== 'number') data.profile.titleUpdatedAt = 0;
     if (!Array.isArray(data.profile.claimedPresents)) data.profile.claimedPresents = [];
+    if (!Array.isArray(data.profile.hiddenPresents)) data.profile.hiddenPresents = [];
     // 旧データ移行（着せ替えテーマ）
     if (!Array.isArray(data.profile.ownedThemes)) data.profile.ownedThemes = defaultThemes();
     data.profile.ownedThemes = data.profile.ownedThemes.filter(themeOk);
@@ -926,6 +929,14 @@
       if (!Array.isArray(p.claimedPresents)) p.claimedPresents = [];
       c.claimedPresents.forEach(function (id) {
         if (typeof id === 'string' && p.claimedPresents.indexOf(id) < 0) { p.claimedPresents.push(id); changed = true; }
+      });
+    }
+
+    // 受取履歴の非表示設定（合流。二重受取の防止は claimedPresents 側で維持）
+    if (Array.isArray(c.hiddenPresents)) {
+      if (!Array.isArray(p.hiddenPresents)) p.hiddenPresents = [];
+      c.hiddenPresents.forEach(function (id) {
+        if (typeof id === 'string' && p.hiddenPresents.indexOf(id) < 0) { p.hiddenPresents.push(id); changed = true; }
       });
     }
 
@@ -1503,6 +1514,7 @@
       cloudGet('presents/users/' + uk).catch(function () { return null; })
     ]).then(function (res) {
       var claimed = Array.isArray(data.profile.claimedPresents) ? data.profile.claimedPresents : [];
+      var hidden = Array.isArray(data.profile.hiddenPresents) ? data.profile.hiddenPresents : [];
       var out = [];
       function add(map, scope) {
         if (!map || typeof map !== 'object') return;
@@ -1513,6 +1525,7 @@
           g.cid = scope + ':' + id;
           g.scope = scope;
           g.claimed = claimed.indexOf(g.cid) >= 0;
+          g.hidden = g.claimed && hidden.indexOf(g.cid) >= 0;
           out.push(g);
         });
       }
@@ -1573,6 +1586,47 @@
     if (gotGear) p.gearUsesAt = Date.now();
     save(); pushCloud(800);
     return { ok: true, count: targets.length, coins: coinsGained, items: items, balance: p.coins };
+  }
+
+  /* ---------- 受取履歴の非表示（削除しても二重受取はできない） ---------- */
+  /**
+   * 受取済みの履歴を非表示にする。
+   * ・claimedPresents（二重受取防止）はそのまま残すので、消しても同じプレゼントは再受取できない
+   * ・未受取のプレゼントは対象外（取りこぼしを防ぐ）
+   */
+  function hidePresents(cids) {
+    if (!data || !data.profile) return { ok: false, error: 'ログインしてください' };
+    var p = data.profile;
+    if (!Array.isArray(p.claimedPresents)) p.claimedPresents = [];
+    if (!Array.isArray(p.hiddenPresents)) p.hiddenPresents = [];
+    var list = (cids || []).filter(function (cid) {
+      return typeof cid === 'string' && cid && p.claimedPresents.indexOf(cid) >= 0;
+    });
+    if (!list.length) return { ok: false, error: '受取済みのプレゼントがありません' };
+    var added = 0;
+    list.forEach(function (cid) {
+      if (p.hiddenPresents.indexOf(cid) < 0) { p.hiddenPresents.push(cid); added += 1; }
+    });
+    if (!added) return { ok: true, count: 0, balance: p.coins };
+    save(); pushCloud(800);
+    return { ok: true, count: added, balance: p.coins };
+  }
+
+  /** 受取済みの履歴をすべて非表示に */
+  function hideAllPresents() {
+    if (!data || !data.profile) return { ok: false, error: 'ログインしてください' };
+    var p = data.profile;
+    if (!Array.isArray(p.claimedPresents)) p.claimedPresents = [];
+    var all = p.claimedPresents.slice();
+    if (!all.length) return { ok: false, error: '受取済みの履歴がありません' };
+    return hidePresents(all);
+  }
+
+  /** 非表示にしている履歴の件数 */
+  function hiddenPresentCount() {
+    var p = data && data.profile;
+    if (!p || !Array.isArray(p.hiddenPresents)) return 0;
+    return p.hiddenPresents.length;
   }
 
   /** 運営（公式アカウント）からのプレゼント送信 */
@@ -2071,6 +2125,9 @@
     /* プレゼントボックス */
     loadPresents: loadPresents,
     claimPresents: claimPresents,
+    hidePresents: hidePresents,
+    hideAllPresents: hideAllPresents,
+    hiddenPresentCount: hiddenPresentCount,
     sendPresent: sendPresent,
 
     /* 公式認証バッジ */

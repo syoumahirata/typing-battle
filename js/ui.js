@@ -696,7 +696,7 @@
     _renderPresents: function (list) {
       var isDev = Store.isFounder(Store.currentUser);
       var unclaimed = list.filter(function (g) { return !g.claimed; });
-      var claimed = list.filter(function (g) { return g.claimed; });
+      var claimed = list.filter(function (g) { return g.claimed && !g.hidden; });
 
       var html = '';
       if (!list.length) {
@@ -712,9 +712,19 @@
       }
 
       if (claimed.length) {
-        html += '<details class="gift-claimed"><summary>受取済み（' + claimed.length + '件）</summary><div class="gift-list">';
-        claimed.forEach(function (g) { html += UI._giftCard(g, false); });
+        html += '<details class="gift-claimed"><summary>受取済み（' + claimed.length + '件）</summary>' +
+          '<div class="gift-claimed-head">' +
+            '<span class="muted tiny">履歴から消しても、同じプレゼントを二重に受け取ることはできません（受取情報は保存されたままです）。</span>' +
+            '<button class="btn btn-sm btn-ghost btn-danger-ghost" id="gift-hide-all">受取履歴をすべて消す</button>' +
+          '</div>' +
+          '<div class="gift-list">';
+        claimed.forEach(function (g) { html += UI._giftCard(g, false, true); });
         html += '</div></details>';
+      }
+
+      var hiddenCount = Store.hiddenPresentCount();
+      if (hiddenCount) {
+        html += '<p class="muted tiny gift-hidden-note">非表示にした受取履歴：' + hiddenCount + '件</p>';
       }
 
       if (isDev) {
@@ -748,9 +758,38 @@
       if ($('gift-admin-open')) {
         $('gift-admin-open').addEventListener('click', function () { UI.openUserAdmin(); });
       }
+
+      // 受取履歴を1件ずつ消す
+      Array.prototype.forEach.call(document.querySelectorAll('[data-hide-gift]'), function (b) {
+        b.addEventListener('click', function () {
+          var r = Store.hidePresents([b.getAttribute('data-hide-gift')]);
+          if (!r.ok) { UI.toast(r.error); return; }
+          UI.toast('受取履歴から消しました');
+          Store.loadPresents().then(function (list) { UI._renderPresents(list); });
+        });
+      });
+
+      // 受取履歴をまとめて消す（確認あり）
+      if ($('gift-hide-all')) {
+        $('gift-hide-all').addEventListener('click', function () {
+          UI.modal({
+            title: '受取履歴をすべて消しますか？',
+            html: '<p class="muted small">受取済みの履歴をすべて非表示にします。コインやアイテムはそのまま残り、同じプレゼントを二重に受け取ることもできません。</p>',
+            actions: [
+              { label: '消す', cls: 'btn-danger', onClick: function () {
+                var r = Store.hideAllPresents();
+                if (!r.ok) { UI.toast(r.error); UI.openPresents(); return; }
+                UI.toast('受取履歴を' + r.count + '件消しました');
+                Store.loadPresents().then(function (list) { UI._renderPresents(list); });
+              } },
+              { label: 'やめる', cls: 'btn-ghost', onClick: function () { UI.openPresents(); } }
+            ]
+          });
+        });
+      }
     },
 
-    _giftCard: function (g, active) {
+    _giftCard: function (g, active, removable) {
       var rewards = Present.rewards(g);
       var rewardHtml = rewards.map(function (r) {
         return '<span class="gift-reward">' + r.icon + ' ' + esc(r.text) + '</span>';
@@ -761,7 +800,10 @@
           '<small>' + (g.scope === 'global' ? '全員向け' : 'あなた宛') + (g.from ? ' · from @' + esc(g.from) : '') + '</small></span>' +
           (active
             ? '<button class="btn btn-sm btn-primary" data-claim-gift="' + g.cid + '">受け取る</button>'
-            : '<span class="gift-done">受取済み</span>') +
+            : '<span class="gift-done">受取済み</span>' +
+              (removable
+                ? '<button class="gift-del" data-hide-gift="' + esc(g.cid) + '" title="履歴から消す" aria-label="この履歴を消す">✕</button>'
+                : '')) +
         '</div>' +
         (g.message ? '<p class="gift-msg">' + esc(g.message) + '</p>' : '') +
         (rewardHtml ? '<div class="gift-rewards">' + rewardHtml + '</div>' : '') +
