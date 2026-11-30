@@ -39,11 +39,11 @@
         { id: 'ic_wakai',       w: 20,  rarity: 'SR'  },  //  7,500
         { id: 'ic_omori_red',   w: 25,  rarity: 'SR'  },  //  6,000
         { id: 'ic_omori_green', w: 40,  rarity: 'SR'  },  //  4,000
-        { id: 'ic_crown',       w: 80,  rarity: 'R'   },  //    500
-        { id: 'ic_neko',        w: 100, rarity: 'R'   },  //    350
-        { id: 'ic_star',        w: 140, rarity: 'R'   },  //    300
-        { id: 'ic_note',        w: 200, rarity: 'N'   },  //    200
-        { id: 'ic_flame',       w: 355, rarity: 'N'   }   //    150
+        { id: 'ic_crown',       w: 81,  rarity: 'R'   },  //    500
+        { id: 'ic_neko',        w: 101, rarity: 'R'   },  //    350
+        { id: 'ic_star',        w: 142, rarity: 'R'   },  //    300
+        { id: 'ic_note',        w: 202, rarity: 'N'   },  //    200
+        { id: 'ic_flame',       w: 361, rarity: 'N'   }   //    150
       ]
     },
     {
