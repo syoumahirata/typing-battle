@@ -14,21 +14,41 @@
   var SCREENS = ['home', 'battle', 'play', 'result', 'ranking', 'shop'];
   var current = 'home';
 
-  /* 公式認証バッジ（オリジナルSVG：青いギザギザの円＋白いチェック） */
-  var VERIFIED_SVG =
-    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
-      '<path d="M12 2A6.4 6.4 0 0 1 17 3.34A6.4 6.4 0 0 1 20.66 7A6.4 6.4 0 0 1 22 12A6.4 6.4 0 0 1 20.66 17A6.4 6.4 0 0 1 17 20.66A6.4 6.4 0 0 1 12 22A6.4 6.4 0 0 1 7 20.66A6.4 6.4 0 0 1 3.34 17A6.4 6.4 0 0 1 2 12A6.4 6.4 0 0 1 3.34 7A6.4 6.4 0 0 1 7 3.34A6.4 6.4 0 0 1 12 2Z" fill="#1d9bf0"/>' +
-      '<path d="M7.3 12.2l3.2 3.2 6.2-6.3" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>' +
+  /* 公式認証バッジ（オリジナルSVG：ギザギザの円＋チェック。青 / 金） */
+  var SEAL_PATH = 'M12 2A6.4 6.4 0 0 1 17 3.34A6.4 6.4 0 0 1 20.66 7A6.4 6.4 0 0 1 22 12A6.4 6.4 0 0 1 20.66 17A6.4 6.4 0 0 1 17 20.66A6.4 6.4 0 0 1 12 22A6.4 6.4 0 0 1 7 20.66A6.4 6.4 0 0 1 3.34 17A6.4 6.4 0 0 1 2 12A6.4 6.4 0 0 1 3.34 7A6.4 6.4 0 0 1 7 3.34A6.4 6.4 0 0 1 12 2Z';
+  var CHECK_PATH = 'M7.3 12.2l3.2 3.2 6.2-6.3';
+
+  function sealSVG(kind) {
+    var gold = kind === 'gold';
+    return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+      '<path d="' + SEAL_PATH + '" fill="' + (gold ? '#f5b21c' : '#1d9bf0') + '"/>' +
+      (gold ? '<path d="' + SEAL_PATH + '" fill="none" stroke="#fff6da" stroke-opacity=".6" stroke-width=".9"/>' : '') +
+      '<path d="' + CHECK_PATH + '" fill="none" stroke="' + (gold ? '#4a2f00' : '#fff') + '" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>' +
     '</svg>';
+  }
 
   var UI = {
     onResultAgain: null,
 
-    /** 公式認証バッジのSVG（色・大きさは .vf-badge で調整） */
-    verifiedSVG: function () { return VERIFIED_SVG; },
+    /** 公式認証バッジのSVG（'blue' | 'gold'） */
+    verifiedSVG: function (kind) { return sealSVG(kind || 'blue'); },
     /** 名前の横に並べる公式認証バッジ */
-    verifiedBadge: function () {
-      return '<span class="vf-badge" role="img" aria-label="公式認証" title="公式認証アカウント">' + VERIFIED_SVG + '</span>';
+    verifiedBadge: function (kind) {
+      if (!kind) return '';
+      return '<span class="vf-badge' + (kind === 'gold' ? ' is-gold' : '') +
+        '" role="img" aria-label="公式認証" title="公式認証アカウント">' + sealSVG(kind) + '</span>';
+    },
+    /** 開発者バッジ（🛠️ 開発者・公式アカウントのみ） */
+    devTag: function () {
+      return '<span class="dev2-badge" title="開発者アカウント"><span class="d2-icon">🛠️</span><span class="d2-text">開発者</span></span>';
+    },
+    /** 名前の横のバッジ一式（認証＋開発者） */
+    nameBadges: function (isDev, verified) {
+      var kind = Store.badgeOf(verified, isDev);
+      var out = '';
+      if (kind) out += ' ' + UI.verifiedBadge(kind);
+      if (isDev) out += ' ' + UI.devTag();
+      return out;
     },
 
     init: function () {
@@ -97,9 +117,17 @@
       }
 
       var isDev = Store.isFounder(Store.currentUser);
+      var myKind = Store.myBadge();
       ['me-verified', 'hero-verified'].forEach(function (id) {
         var el = $(id);
-        if (el) { el.innerHTML = UI.verifiedSVG(); el.hidden = !isDev; }
+        if (!el) return;
+        el.className = 'vf-badge' + (myKind === 'gold' ? ' is-gold' : '');
+        el.innerHTML = myKind ? UI.verifiedSVG(myKind) : '';
+        el.hidden = !myKind;
+      });
+      ['me-devtag', 'hero-devtag'].forEach(function (id) {
+        var el = $(id);
+        if (el) el.hidden = !isDev;
       });
 
       var soundBtn = $('btn-sound');
@@ -617,8 +645,11 @@
 
       if (isDev) {
         html += '<div class="gift-admin">' +
-          '<button class="btn btn-sm btn-primary" id="gift-send-open">🎁 運営プレゼントを送る</button>' +
-          '<p class="muted tiny">公式アカウント（@' + esc(Store.accountName()) + '）だけに表示されます。全員（ALL）または指定ユーザー宛に送れます。</p></div>';
+          '<div class="gift-admin-btns">' +
+            '<button class="btn btn-sm btn-primary" id="gift-send-open">🎁 運営プレゼントを送る</button>' +
+            '<button class="btn btn-sm btn-ghost" id="gift-admin-open">⚖️ ユーザー管理</button>' +
+          '</div>' +
+          '<p class="muted tiny">公式アカウント（@' + esc(Store.accountName()) + '）だけに表示されます。プレゼント送信と、コイン・アイテムの没収／公式バッジの付与ができます。</p></div>';
       }
 
       var actions = [{ label: 'とじる', cls: 'btn-ghost' }];
@@ -639,6 +670,9 @@
       }
       if ($('gift-send-open')) {
         $('gift-send-open').addEventListener('click', function () { UI.openPresentForm(); });
+      }
+      if ($('gift-admin-open')) {
+        $('gift-admin-open').addEventListener('click', function () { UI.openUserAdmin(); });
       }
     },
 
@@ -745,6 +779,168 @@
       }).catch(function (e) {
         if (msgEl) msgEl.textContent = e && e.message ? e.message : '送信できませんでした';
       });
+    },
+
+    /* ---------- ⚖️ ユーザー管理（公式アカウント専用：没収・バッジ付与） ---------- */
+    openUserAdmin: function (username) {
+      if (!Store.isFounder(Store.currentUser)) return;
+      var html =
+        '<div class="admin-form">' +
+          '<label class="field"><span>対象のユーザー名</span>' +
+            '<input id="admin-user" maxlength="16" value="' + esc(username || '') + '" placeholder="例: syouma"></label>' +
+          '<button class="btn btn-sm btn-primary" id="admin-load">読み込む</button>' +
+        '</div>' +
+        '<div id="admin-body"></div>';
+      UI.modal({ title: '⚖️ ユーザー管理', html: html, actions: [{ label: 'とじる', cls: 'btn-ghost', onClick: function () { UI.openPresents(); } }] });
+      if ($('admin-load')) {
+        $('admin-load').addEventListener('click', function () {
+          var v = $('admin-user') ? $('admin-user').value.trim() : '';
+          UI._adminLoad(v);
+        });
+      }
+      if (username) UI._adminLoad(username);
+    },
+
+    _adminLoad: function (username) {
+      var host = $('admin-body');
+      if (host) host.innerHTML = '<p class="muted small">読み込み中…</p>';
+      Store.adminLoadUser(username).then(function (info) {
+        UI._adminInfo = info;
+        UI._adminUsername = info.user;
+        UI._renderUserAdmin(info);
+      }).catch(function (e) {
+        if (host) host.innerHTML = '<p class="del-err">' + esc(e.message || '読み込めませんでした') + '</p>';
+      });
+    },
+
+    _renderUserAdmin: function (info) {
+      var host = $('admin-body');
+      if (!host) return;
+      var kind = Store.badgeOf(info.verifiedBadge, Store.isFounder(info.user));
+      var badgeName = kind === 'gold' ? '🟨 金バッジ' : (kind === 'blue' ? '🔵 青バッジ' : 'なし');
+
+      var icons = info.ownedIcons.filter(function (id) { var it = Icon.find(id); return it && it.price > 0; });
+      var titles = info.ownedTitles.filter(function (id) { var t = Title.find(id); return t && t.price > 0; });
+      var gear = info.ownedGear.filter(function (id) { var f = Gear.findAny(id); return f && f.item.price > 0; });
+
+      var html =
+        '<div class="admin-target">' +
+          '<b>@' + esc(info.user) + '</b> ' + esc(info.nickname || '') +
+          '<small>Lv.' + info.level + ' · ' + Number(info.xp).toLocaleString() + ' XP</small>' +
+          '<small>所持コイン <b>' + info.coins.toLocaleString() + '🪙</b>（うちプレイ獲得 ' + info.earnedCoins.toLocaleString() + '🪙）</small>' +
+          '<small>現在のバッジ：' + badgeName + '</small>' +
+        '</div>' +
+
+        '<div class="admin-sec"><div class="admin-sec-head">✅ 公式認証バッジ</div>' +
+          '<div class="admin-actions">' +
+            '<button class="btn btn-sm btn-ghost" data-badge="none">なし（解除）</button>' +
+            '<button class="btn btn-sm btn-primary" data-badge="blue">🔵 青バッジ</button>' +
+            '<button class="btn btn-sm" data-badge="gold" style="background:linear-gradient(135deg,#ffe08a,#f5a524);color:#3a2400">🟨 金バッジ</button>' +
+          '</div></div>' +
+
+        '<div class="admin-sec"><div class="admin-sec-head">🪙 コイン没収</div>' +
+          '<div class="admin-row">' +
+            '<input id="admin-coins" type="number" min="0" max="999999" value="1000" class="admin-num">' +
+            '<button class="btn btn-sm btn-ghost" id="admin-coins-all">全額</button>' +
+          '</div>' +
+          '<label class="admin-check"><input type="checkbox" id="admin-earned-too"> プレイ獲得コイン（earnedCoins）も同額減らす</label>' +
+          '<button class="btn btn-sm btn-danger" id="admin-coins-go">コインを没収する</button>' +
+        '</div>' +
+
+        '<div class="admin-sec"><div class="admin-sec-head">🎒 アイテム没収</div>';
+
+      if (!icons.length && !titles.length && !gear.length) {
+        html += '<p class="muted small">没収できる有料アイテムを持っていません。</p>';
+      } else {
+        if (icons.length) {
+          html += '<div class="admin-group"><span class="admin-group-name">🎨 アイコン</span>';
+          icons.forEach(function (id) {
+            var it = Icon.find(id);
+            html += '<label class="admin-check"><input type="checkbox" data-strip-icon="' + id + '"> ' + esc(it.name) + '</label>';
+          });
+          html += '</div>';
+        }
+        if (titles.length) {
+          html += '<div class="admin-group"><span class="admin-group-name">🏷️ 称号</span>';
+          titles.forEach(function (id) {
+            var t = Title.find(id);
+            var nm = t.song ? '好きな曲は' : t.name;
+            html += '<label class="admin-check"><input type="checkbox" data-strip-title="' + id + '"> ' + esc(nm) + (info.record.equippedTitle === id ? '（装備中）' : '') + '</label>';
+          });
+          html += '</div>';
+        }
+        if (gear.length) {
+          html += '<div class="admin-group"><span class="admin-group-name">⚔️ 装備</span>';
+          gear.forEach(function (id) {
+            var f = Gear.findAny(id);
+            var uses = info.gearUses && typeof info.gearUses[id] === 'number' ? info.gearUses[id] : 0;
+            html += '<label class="admin-check"><input type="checkbox" data-strip-gear="' + id + '"> ' + esc(f.item.icon + ' ' + f.item.name) +
+              ' <small class="muted">（残り' + uses + '回）</small></label>';
+          });
+          html += '</div>';
+        }
+        html += '<button class="btn btn-sm btn-danger" id="admin-items-go">選択したアイテムを没収する</button>';
+      }
+
+      html += '</div><p class="muted tiny">没収は即座にクラウド（/users/' + esc(info.key) + '）に反映され、対象のユーザーは再読み込み・ログイン後にその状態になります。</p>';
+
+      host.innerHTML = html;
+
+      Array.prototype.forEach.call(host.querySelectorAll('[data-badge]'), function (b) {
+        b.addEventListener('click', function () {
+          UI._adminSetBadge(b.getAttribute('data-badge'));
+        });
+      });
+      if ($('admin-coins-all')) {
+        $('admin-coins-all').addEventListener('click', function () {
+          if ($('admin-coins') && UI._adminInfo) $('admin-coins').value = UI._adminInfo.coins;
+          var cb = $('admin-earned-too');
+          if (cb) cb.checked = true;
+        });
+      }
+      if ($('admin-coins-go')) {
+        $('admin-coins-go').addEventListener('click', function () {
+          var n = $('admin-coins') ? Number($('admin-coins').value) : 0;
+          if (!n || n <= 0) { UI.toast('没収する枚数を入れてください'); return; }
+          UI._adminStrip({ coins: n, earnedToo: !!( $('admin-earned-too') && $('admin-earned-too').checked ) });
+        });
+      }
+      if ($('admin-items-go')) {
+        $('admin-items-go').addEventListener('click', function () {
+          var icons2 = [], titles2 = [], gear2 = [];
+          Array.prototype.forEach.call(host.querySelectorAll('[data-strip-icon]'), function (c) { if (c.checked) icons2.push(c.getAttribute('data-strip-icon')); });
+          Array.prototype.forEach.call(host.querySelectorAll('[data-strip-title]'), function (c) { if (c.checked) titles2.push(c.getAttribute('data-strip-title')); });
+          Array.prototype.forEach.call(host.querySelectorAll('[data-strip-gear]'), function (c) { if (c.checked) gear2.push(c.getAttribute('data-strip-gear')); });
+          if (!icons2.length && !titles2.length && !gear2.length) { UI.toast('没収するアイテムを選んでください'); return; }
+          UI._adminStrip({ icons: icons2, titles: titles2, gear: gear2 });
+        });
+      }
+    },
+
+    _adminStrip: function (opts) {
+      var user = UI._adminUsername;
+      if (!user) return;
+      Store.adminStrip(user, opts).then(function (r) {
+        Sfx.play('attack');
+        var msg = [];
+        if (r.coinsTaken) msg.push(r.coinsTaken.toLocaleString() + '🪙');
+        if (opts.icons && opts.icons.length) msg.push('アイコン' + opts.icons.length + '個');
+        if (opts.titles && opts.titles.length) msg.push('称号' + opts.titles.length + '個');
+        if (opts.gear && opts.gear.length) msg.push('装備' + opts.gear.length + '個');
+        UI.toast('没収しました：' + msg.join(' / '));
+        UI._adminLoad(user);
+      }).catch(function (e) { UI.toast(e.message || '没収できませんでした'); });
+    },
+
+    _adminSetBadge: function (kind) {
+      var user = UI._adminUsername;
+      if (!user) return;
+      Store.adminSetBadge(user, kind).then(function () {
+        Sfx.play('join');
+        UI.toast(kind === 'none' ? 'バッジを解除しました' : (kind === 'gold' ? '金バッジを付けました' : '青バッジを付けました'));
+        UI._adminLoad(user);
+        UI.renderHeader();
+      }).catch(function (e) { UI.toast(e.message || '変更できませんでした'); });
     },
 
     /* ---------- 📋 ミッション ---------- */
@@ -918,9 +1114,12 @@
       if ($('rank-xp')) $('rank-xp').textContent = p.xp.toLocaleString() + ' XP';
       if ($('rank-best')) $('rank-best').textContent = 'BEST ' + (p.bestWpm || 0) + ' WPM';
       if ($('rank-verified')) {
-        $('rank-verified').innerHTML = UI.verifiedSVG();
-        $('rank-verified').hidden = !Store.isFounder(Store.currentUser);
+        var rk = Store.myBadge();
+        $('rank-verified').className = 'vf-badge' + (rk === 'gold' ? ' is-gold' : '');
+        $('rank-verified').innerHTML = rk ? UI.verifiedSVG(rk) : '';
+        $('rank-verified').hidden = !rk;
       }
+      if ($('rank-devtag')) $('rank-devtag').hidden = !Store.isFounder(Store.currentUser);
       if ($('rank-lvbar')) $('rank-lvbar').style.width = Math.round(lv.ratio * 100) + '%';
       if ($('my-friend-code')) $('my-friend-code').textContent = p.id;
       if ($('rank-school-name')) {
@@ -928,9 +1127,9 @@
       }
       if ($('rank-title')) $('rank-title').innerHTML = Title.html(Store.equippedTitle(), Store.favoriteSong());
 
-      var rows = [{ me: true, id: p.id, name: p.name, xp: p.xp, level: lv.level, wpm: p.bestWpm, isDev: Store.isFounder(Store.currentUser), icon: Store.equippedIcon(), title: Store.equippedTitle(), titleSong: Store.favoriteSong() }];
+      var rows = [{ me: true, id: p.id, name: p.name, xp: p.xp, level: lv.level, wpm: p.bestWpm, isDev: Store.isFounder(Store.currentUser), verified: Store.profile.verifiedBadge || Store.myBadge(), icon: Store.equippedIcon(), title: Store.equippedTitle(), titleSong: Store.favoriteSong() }];
       Store.friends.forEach(function (f) {
-        rows.push({ me: false, id: f.id, user: f.user, name: f.name, xp: f.xp, level: f.level || Store.levelInfo(f.xp).level, wpm: f.wpm || 0, isDev: !!f.isDev, updated: f.updated, icon: f.icon || Icon.DEFAULT, title: f.title || '', titleSong: f.titleSong || '' });
+        rows.push({ me: false, id: f.id, user: f.user, name: f.name, xp: f.xp, level: f.level || Store.levelInfo(f.xp).level, wpm: f.wpm || 0, isDev: !!f.isDev, verified: f.verifiedBadge || '', updated: f.updated, icon: f.icon || Icon.DEFAULT, title: f.title || '', titleSong: f.titleSong || '' });
       });
       rows.sort(function (a, b) { return b.xp - a.xp; });
 
@@ -946,7 +1145,7 @@
           '<span class="rk-avatar">' + Icon.html(r.icon || Icon.DEFAULT, r.name) + '</span>' +
           '<span class="rk-main"><span class="rk-name">' + esc(r.name) +
           (r.me ? ' <small style="color:var(--violet-2)">YOU</small>' : '') +
-          (r.isDev ? ' ' + UI.verifiedBadge() : '') +
+          (UI.nameBadges(r.isDev, r.verified)) +
           (r.title ? ' ' + Title.html(r.title, r.titleSong) : '') +
           '</span>' +
           '<span class="rk-meta">Lv.' + r.level + ' · ' + (r.me ? '@' + esc(Store.accountName() || r.id) : (r.user ? '@' + esc(r.user) : esc(r.id))) + (r.wpm ? ' · BEST ' + r.wpm + ' WPM' : '') + '</span></span>' +
@@ -1019,7 +1218,7 @@
           '<span class="rk-avatar">' + Icon.html(r.icon || Icon.DEFAULT, r.name) + '</span>' +
           '<span class="rk-main"><span class="rk-name">' + esc(r.name) +
           (me ? ' <small style="color:var(--violet-2)">YOU</small>' : '') +
-          (Store.isFounder(r.user) ? ' ' + UI.verifiedBadge() : '') +
+          UI.nameBadges(Store.isFounder(r.user), r.verifiedBadge) +
           '</span>' +
           '<span class="rk-meta">Lv.' + r.level + ' · @' + esc(r.user) + '</span></span>' +
           '<span class="rk-xp">' + Number(r.xp).toLocaleString() + ' XP</span>';

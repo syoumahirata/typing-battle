@@ -967,3 +967,46 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
 .mission-done{font-size:10px;font-weight:800;color:var(--green);white-space:nowrap}
 .mission-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:8px}
 .mission-bar span{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .4s}
+
+/* 開発者バッジ（🛠️ 開発者・公式アカウントのみ） */
+.dev2-badge{
+  display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:7px;
+  font-size:10px;font-weight:800;letter-spacing:.04em;white-space:nowrap;vertical-align:middle;
+  background:linear-gradient(135deg,rgba(167,139,250,.32),rgba(124,92,255,.22));
+  border:1px solid rgba(167,139,250,.65);color:#e9e2ff;
+  box-shadow:0 6px 18px -10px rgba(124,92,255,.9);
+}
+.dev2-badge .d2-icon{font-size:11px;line-height:1}
+.dev2-badge[hidden]{display:none}
+.me-name-row .dev2-badge{padding:1px 6px;font-size:9px}
+@media (max-width:620px){ .dev2-badge .d2-text{display:none} }
+
+/* 金の公式認証バッジ */
+.vf-badge.is-gold{filter:drop-shadow(0 2px 5px rgba(245,178,28,.6))}
+
+/* ⚖️ ユーザー管理（公式アカウント専用） */
+.admin-form{display:flex;gap:8px;align-items:flex-end;margin-bottom:12px}
+.admin-form .field{flex:1}
+.admin-form .field input{
+  width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--line);
+  background:rgba(0,0,0,.32);color:#fff;font-size:12.5px;outline:none;
+}
+.admin-target{
+  display:flex;flex-direction:column;gap:3px;padding:10px 12px;border-radius:12px;
+  background:rgba(124,92,255,.12);border:1px solid rgba(167,139,250,.4);margin-bottom:10px;font-size:12px;
+}
+.admin-target small{font-size:10.5px;color:var(--ink-mute);font-family:var(--mono)}
+.admin-target small b{color:var(--yellow)}
+.admin-sec{margin-top:12px;padding-top:10px;border-top:1px solid var(--line)}
+.admin-sec-head{font-size:11.5px;font-weight:800;margin-bottom:8px;color:var(--ink-dim)}
+.admin-actions{display:flex;gap:6px;flex-wrap:wrap}
+.admin-row{display:flex;gap:6px;align-items:center;margin-bottom:8px}
+.admin-num{
+  width:110px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);
+  background:rgba(0,0,0,.32);color:#fff;font-size:12.5px;font-family:var(--mono);outline:none;
+}
+.admin-check{display:flex;align-items:center;gap:7px;font-size:12px;color:var(--ink-dim);padding:4px 0}
+.admin-check input{accent-color:var(--violet)}
+.admin-group{margin-bottom:8px}
+.admin-group-name{display:block;font-size:10.5px;color:var(--ink-mute);margin:6px 0 2px}
+.gift-admin-btns{display:flex;gap:6px;flex-wrap:wrap}

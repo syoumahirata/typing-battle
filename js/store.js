@@ -237,6 +237,9 @@
         favoriteSong: '',
         titleUpdatedAt: 0,
         claimedPresents: [],
+        strippedAt: 0,
+        verifiedBadge: '',
+        badgeUpdatedAt: 0,
         missions: freshMissionData()
       },
       friends: [],
@@ -380,6 +383,9 @@
       gearUsesAt: p.gearUsesAt || 0,
       missions: p.missions || freshMissionData(),
       claimedPresents: p.claimedPresents || [],
+      strippedAt: p.strippedAt || 0,
+      verifiedBadge: p.verifiedBadge || '',
+      badgeUpdatedAt: p.badgeUpdatedAt || 0,
       schoolCode: p.schoolCode || '',
       schoolName: p.schoolName || '',
       friends: friendsToMap(),
@@ -632,7 +638,8 @@
       isDev: isFounder(sessionName || sessionUser()), updated: Date.now(),
       icon: equippedIcon(),
       title: equippedTitle(),
-      titleSong: (data.profile.favoriteSong || '')
+      titleSong: (data.profile.favoriteSong || ''),
+      verifiedBadge: myBadge()
     };
   }
 
@@ -714,10 +721,57 @@
   }
 
   /* ---------------- cloud: refresh / add ---------------- */
+  /** 装備の slot にカタログにないIDが入っていたら初期装備に戻す */
+  function safeEquipped(eq) {
+    var out = {};
+    ['weapon', 'armor', 'charm'].forEach(function (slot) {
+      var id = eq && eq[slot];
+      out[slot] = (id && Gear.find(slot, id)) ? id : Gear.defaultFor(slot).id;
+    });
+    if (eq && eq.icon) out.icon = eq.icon;
+    return out;
+  }
+
   function mergeCloudSelf(c) {
     if (!c) return false;
     var changed = false;
     var p = data.profile;
+
+    // 公式認証バッジ（運営が付与・変更したら取り込む）
+    if (typeof c.badgeUpdatedAt === 'number' && c.badgeUpdatedAt > (p.badgeUpdatedAt || 0)) {
+      var v = String(c.verifiedBadge || '');
+      p.verifiedBadge = (v === 'blue' || v === 'gold' || v === 'none') ? v : '';
+      p.badgeUpdatedAt = c.badgeUpdatedAt;
+      changed = true;
+    }
+
+    // 運営の没収（strippedAt が新しければ、クラウドの値をそのまま採用：下がる場合も反映）
+    if (typeof c.strippedAt === 'number' && c.strippedAt > (p.strippedAt || 0)) {
+      p.strippedAt = c.strippedAt;
+      p.coins = Math.max(0, Math.round(Number(c.coins) || 0));
+      p.earnedCoins = Math.max(0, Math.round(Number(c.earnedCoins) || 0));
+      if (Array.isArray(c.ownedGear)) {
+        p.owned = c.ownedGear.filter(function (id) { return !!Gear.findAny(id); });
+        if (!p.owned.length) p.owned = defaultOwned();
+      }
+      if (Array.isArray(c.ownedIcons)) {
+        p.ownedIcons = c.ownedIcons.filter(function (id) { return !!Icon.find(id); });
+        if (p.ownedIcons.indexOf(Icon.DEFAULT) < 0) p.ownedIcons.unshift(Icon.DEFAULT);
+      }
+      if (Array.isArray(c.ownedTitles)) {
+        p.ownedTitles = c.ownedTitles.filter(function (id) { return !!Title.find(id); });
+      }
+      if (c.gearUses && typeof c.gearUses === 'object') {
+        p.gearUses = Object.assign({}, c.gearUses);
+        p.gearUsesAt = Number(c.gearUsesAt) || Date.now();
+      }
+      if (c.equipped && typeof c.equipped === 'object') {
+        p.equipped = Object.assign({}, Gear.DEFAULTS, safeEquipped(c.equipped));
+      }
+      if (c.equippedIcon !== undefined) p.equippedIcon = Icon.find(c.equippedIcon) ? c.equippedIcon : Icon.DEFAULT;
+      if (c.equippedTitle !== undefined) p.equippedTitle = Title.find(c.equippedTitle) ? c.equippedTitle : '';
+      changed = true;
+    }
     if (typeof c.xp === 'number' && c.xp > p.xp) {
       // 公式アカウント：旧クライアントが押し上げた Lv.100 相当（1,106,820 XP 以上）は採用せず Lv.72 相当に戻す
       if (p.founder && p.founderLv72 && c.xp >= totalToReach(MAX_LEVEL)) {
@@ -1478,6 +1532,162 @@
     });
   }
 
+  /** 表示用：公式認証バッジの種類（'blue' | 'gold' | ''） */
+  function badgeOf(verified, isDev) {
+    var v = String(verified || '');
+    if (v === 'blue' || v === 'gold') return v;
+    if (v === 'none') return '';
+    return isDev ? 'blue' : '';   // 未設定の公式アカウントは青
+  }
+
+  /** 自分に表示するバッジ */
+  function myBadge() {
+    return badgeOf(data && data.profile ? data.profile.verifiedBadge : '',
+      isFounder(sessionName || sessionUser()));
+  }
+
+  /* ---------------- 運営：ユーザー管理（コイン・アイテムの没収） ---------------- */
+  function adminGuard() {
+    if (!data || !data.profile) throw new Error('ログインしてください');
+    if (!isFounder(accountName())) throw new Error('運営アカウント（@syoumahirata）だけが使えます');
+  }
+
+  /** 対象ユーザーのクラウドデータを読み込む */
+  function adminLoadUser(username) {
+    return new Promise(function (resolve, reject) {
+      try { adminGuard(); } catch (e) { reject(e); return; }
+      var key = keyUser(username);
+      if (!key) { reject(new Error('ユーザー名を入れてください')); return; }
+      cloudGet('users/' + key).then(function (c) {
+        if (!c) { reject(new Error('「' + normUser(username) + '」というユーザーは見つかりませんでした')); return; }
+        resolve({
+          key: key,
+          user: c.username || key,
+          nickname: c.nickname || '',
+          record: c,
+          xp: Number(c.xp) || 0,
+          level: Number(c.level) || levelInfo(Number(c.xp) || 0).level,
+          coins: Math.max(0, Math.round(Number(c.coins) || 0)),
+          earnedCoins: Math.max(0, Math.round(Number(c.earnedCoins) || 0)),
+          ownedIcons: Array.isArray(c.ownedIcons) ? c.ownedIcons.filter(function (id) { return !!Icon.find(id); }) : [],
+          ownedTitles: Array.isArray(c.ownedTitles) ? c.ownedTitles.filter(function (id) { return !!Title.find(id); }) : [],
+          ownedGear: Array.isArray(c.ownedGear) ? c.ownedGear.filter(function (id) { return !!Gear.findAny(id); }) : [],
+          gearUses: c.gearUses || {},
+          verifiedBadge: String(c.verifiedBadge || '')
+        });
+      }).catch(function (e) {
+        reject(new Error(e && e.message === 'locked' ? 'クラウドに接続できません' : 'ユーザーを読み込めませんでした（通信状態を確認）'));
+      });
+    });
+  }
+
+  /**
+   * コイン・アイテムの没収。クラウドの /users/{key} に PATCH して即時反映。
+   * opts = { coins: 枚数, coinsAll: true, earnedToo: true, icons: [id], titles: [id], gear: [id] }
+   */
+  function adminStrip(username, opts) {
+    return new Promise(function (resolve, reject) {
+      try { adminGuard(); } catch (e) { reject(e); return; }
+      var key = keyUser(username);
+      if (!key) { reject(new Error('ユーザー名を入れてください')); return; }
+      if (key === keyUser(accountName())) { reject(new Error('自分自身は対象にできません')); return; }
+      var o = opts || {};
+
+      cloudGet('users/' + key).then(function (c) {
+        if (!c) { reject(new Error('ユーザーが見つかりません')); return; }
+        var now = Date.now();
+        var patch = {};
+        var eq = Object.assign({}, Gear.DEFAULTS, safeEquipped(c.equipped));
+        var eqChanged = false;
+
+        // --- コイン ---
+        var coins = Math.max(0, Math.round(Number(c.coins) || 0));
+        var earned = Math.max(0, Math.round(Number(c.earnedCoins) || 0));
+        var take = 0;
+        if (o.coinsAll) take = coins;
+        else if (o.coins) take = Math.max(0, Math.min(coins, Math.round(Number(o.coins) || 0)));
+        if (take > 0) {
+          coins -= take;
+          patch.coins = coins;
+          if (o.earnedToo) { earned = Math.max(0, earned - take); patch.earnedCoins = earned; }
+        }
+
+        // --- アイコン ---
+        if (Array.isArray(o.icons) && o.icons.length) {
+          var icons = (Array.isArray(c.ownedIcons) ? c.ownedIcons : []).filter(function (id) { return o.icons.indexOf(id) < 0; });
+          if (icons.indexOf(Icon.DEFAULT) < 0) icons.unshift(Icon.DEFAULT);
+          patch.ownedIcons = icons;
+          var eqIcon = c.equippedIcon || (c.equipped && c.equipped.icon) || '';
+          if (o.icons.indexOf(eqIcon) >= 0) {
+            patch.equippedIcon = Icon.DEFAULT;
+            patch.iconUpdatedAt = now;
+            eq.icon = Icon.DEFAULT;
+            eqChanged = true;
+          }
+        }
+
+        // --- 称号 ---
+        if (Array.isArray(o.titles) && o.titles.length) {
+          patch.ownedTitles = (Array.isArray(c.ownedTitles) ? c.ownedTitles : []).filter(function (id) { return o.titles.indexOf(id) < 0; });
+          if (c.equippedTitle && o.titles.indexOf(c.equippedTitle) >= 0) {
+            patch.equippedTitle = '';
+            patch.titleUpdatedAt = now;
+          }
+        }
+
+        // --- 装備 ---
+        if (Array.isArray(o.gear) && o.gear.length) {
+          patch.ownedGear = (Array.isArray(c.ownedGear) ? c.ownedGear : []).filter(function (id) { return o.gear.indexOf(id) < 0; });
+          var uses = Object.assign({}, c.gearUses || {});
+          o.gear.forEach(function (id) {
+            delete uses[id];
+            var f = Gear.findAny(id);
+            if (f && eq[f.slot] === id) { eq[f.slot] = Gear.defaultFor(f.slot).id; eqChanged = true; }
+          });
+          patch.gearUses = uses;
+          patch.gearUsesAt = now;
+        }
+
+        if (eqChanged) patch.equipped = eq;
+
+        var meaningful = Object.keys(patch).length > 0;
+        if (!meaningful) { reject(new Error('没収するコインやアイテムを選んでください')); return; }
+
+        patch.strippedAt = now;
+        cloudWrite('users/' + key, patch, 'PATCH').then(function () {
+          resolve({ ok: true, key: key, coinsTaken: take, coins: coins, earnedCoins: earned,
+            icons: o.icons || [], titles: o.titles || [], gear: o.gear || [] });
+        }).catch(function () {
+          reject(new Error('クラウドに書き込めませんでした（通信状態を確認）'));
+        });
+      }).catch(function () {
+        reject(new Error('ユーザーを読み込めませんでした（通信状態を確認）'));
+      });
+    });
+  }
+
+  /** 公式認証バッジの付与・変更・解除（'blue' | 'gold' | 'none'） */
+  function adminSetBadge(username, kind) {
+    return new Promise(function (resolve, reject) {
+      try { adminGuard(); } catch (e) { reject(e); return; }
+      var key = keyUser(username);
+      if (!key) { reject(new Error('ユーザー名を入れてください')); return; }
+      var v = (kind === 'blue' || kind === 'gold') ? kind : 'none';
+      var now = Date.now();
+      cloudWrite('users/' + key, { verifiedBadge: v, badgeUpdatedAt: now }, 'PATCH').then(function () {
+        // 自分自身が対象ならローカルにも即時反映
+        if (key === keyUser(accountName()) && data && data.profile) {
+          data.profile.verifiedBadge = v;
+          data.profile.badgeUpdatedAt = now;
+          save();
+        }
+        resolve({ ok: true, key: key, verifiedBadge: v });
+      }).catch(function () {
+        reject(new Error('クラウドに書き込めませんでした（通信状態を確認）'));
+      });
+    });
+  }
+
   /* ---------------- カスタムお題 ---------------- */
   function setCustomGenre(theme, words) {
     if (!data) return { ok: false };
@@ -1568,6 +1778,7 @@
       xp: p.xp,
       level: levelInfo(p.xp).level,
       icon: equippedIcon(),
+      verifiedBadge: p.verifiedBadge || '',
       updatedAt: Date.now()
     };
   }
@@ -1647,6 +1858,7 @@
           xp: Math.max(0, Math.round(m.xp || 0)),
           level: m.level || levelInfo(m.xp || 0).level,
           icon: Icon.find(m.icon) ? m.icon : Icon.DEFAULT,
+          verifiedBadge: m.verifiedBadge || '',
           updated: m.updatedAt || 0
         };
       }).sort(function (a, b) { return b.xp - a.xp; });
@@ -1748,6 +1960,15 @@
     loadPresents: loadPresents,
     claimPresents: claimPresents,
     sendPresent: sendPresent,
+
+    /* 公式認証バッジ */
+    badgeOf: badgeOf,
+    myBadge: myBadge,
+
+    /* 運営：ユーザー管理 */
+    adminLoadUser: adminLoadUser,
+    adminStrip: adminStrip,
+    adminSetBadge: adminSetBadge,
     joinSchool: joinSchool,
     leaveSchool: leaveSchool,
     setCustomGenre: setCustomGenre,
