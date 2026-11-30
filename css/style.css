@@ -582,11 +582,11 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
 .wallet-earned strong{font-size:14px;color:var(--cyan)}
 /* 配布コイン不可（プレイ獲得コイン専用）の表示 */
 .po-badge{
-  display:inline-block;margin-top:2px;padding:3px 7px;border-radius:8px;
-  font-size:9px;font-weight:800;line-height:1.35;letter-spacing:.01em;white-space:normal;max-width:100%;
+  display:block;margin-top:3px;padding:2px 6px;border-radius:7px;width:fit-content;max-width:100%;
+  font-size:9.5px;font-weight:800;line-height:1.35;letter-spacing:.01em;white-space:normal;
   background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.4);color:#a5f3fc;
 }
-.po-short{font-size:10px;color:var(--yellow);font-family:var(--mono);line-height:1.4}
+.po-short{font-size:10px;color:var(--yellow);font-family:var(--mono);line-height:1.4;white-space:nowrap}
 .title-item.is-po{border-color:rgba(34,211,238,.28)}
 .icon-item.is-po{border-color:rgba(34,211,238,.28)}
 .ti-main{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
@@ -619,7 +619,7 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
 .f-avatar.foe{margin-left:auto}
 .f-avatar .ic-svg{border-radius:50%}
 .icon-panel{grid-column:1 / -1}
-.icon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(235px,1fr));gap:8px}
+.icon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:8px}
 .icon-item{
   display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:12px;
   background:rgba(255,255,255,.03);border:1px solid var(--line);
@@ -726,7 +726,7 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
 .f-title.foe{text-align:right}
 .f-title .title-chip{font-size:9.5px;padding:2px 7px}
 .title-panel{grid-column:1 / -1}
-.title-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.title-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:8px}
 .title-item{
   display:flex;align-items:center;justify-content:space-between;gap:8px;
   padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--line);

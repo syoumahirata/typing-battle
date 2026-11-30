@@ -179,7 +179,7 @@
       var short = Math.max(0, Math.round(price) - Store.earnedCoins());
       return '<span class="po-badge">🎮 プレイ獲得コイン専用（配布コイン不可）</span>' +
         (!owned && short > 0
-          ? '<span class="po-short">プレイで稼ぐと買えます（あと ' + short.toLocaleString() + ' 🪙）</span>'
+          ? '<span class="po-short">プレイであと ' + short.toLocaleString() + ' 🪙</span>'
           : '');
     },
 
