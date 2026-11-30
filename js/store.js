@@ -320,6 +320,7 @@
         level: f.level || levelInfo(f.xp || 0).level,
         wpm: f.wpm || 0,
         isDev: !!f.isDev,
+        verifiedBadge: f.verifiedBadge || '',
         icon: f.icon || Icon.DEFAULT,
         title: f.title || '',
         titleSong: f.titleSong || '',
@@ -345,6 +346,7 @@
         level: c.level || levelInfo(c.xp || 0).level,
         wpm: Math.round(c.wpm || 0),
         isDev: !!c.isDev,
+        verifiedBadge: String(c.verifiedBadge !== undefined ? (c.verifiedBadge || '') : ((existing && existing.verifiedBadge) || '')),
         icon: Icon.find(c.icon) ? c.icon : ((existing && existing.icon) || Icon.DEFAULT),
         title: Title.find(c.title) ? c.title : ((existing && existing.title) || ''),
         titleSong: String(c.titleSong || (existing && existing.titleSong) || '').slice(0, 24),
@@ -501,13 +503,10 @@
 
     if (isFounder(acc.users[key].u)) {
       data.profile.founder = true;
-      // 公式アカウントは Lv.72 相当から。旧 Lv.100 のデータは一度だけ下げる（コイン・所持品はそのまま）
-      if (!data.profile.founderLv72) {
-        data.profile.xp = founderXp();
-        data.profile.founderLv72 = true;
-      } else if (data.profile.xp < founderXp()) {
-        data.profile.xp = founderXp();
-      }
+      // 公式アカウントは常に Lv.72 相当（575,100 XP）に固定する。
+      // 旧クライアント／別タブが Lv.100 相当を書き戻しても、読み込み時に必ず揃える。
+      data.profile.xp = founderXp();
+      data.profile.founderLv72 = true;
       if (data.profile.coins < FOUNDER_COINS) data.profile.coins = FOUNDER_COINS;
       if (data.profile.earnedCoins < FOUNDER_COINS) data.profile.earnedCoins = FOUNDER_COINS;
     }
@@ -615,6 +614,8 @@
     var p = data.profile;
     var before = levelInfo(p.xp).level;
     p.xp = Math.max(0, Math.round(p.xp + amount));
+    // 公式アカウントは Lv.72 固定（プレイしてもレベルは変わらない）
+    if (p.founder) p.xp = founderXp();
     var after = levelInfo(p.xp).level;
     save();
     pushCloud(1500);
@@ -799,8 +800,8 @@
       changed = true;
     }
     if (typeof c.xp === 'number' && c.xp > p.xp) {
-      // 公式アカウント：旧クライアントが押し上げた Lv.100 相当（1,106,820 XP 以上）は採用せず Lv.72 相当に戻す
-      if (p.founder && p.founderLv72 && c.xp >= totalToReach(MAX_LEVEL)) {
+      // 公式アカウント：クラウドに旧 Lv.100 相当（またはそれ以上）が残っていても Lv.72 相当に揃える
+      if (p.founder) {
         p.xp = founderXp();
       } else {
         p.xp = Math.round(c.xp);
@@ -939,8 +940,8 @@
       if (data.profile.schoolCode) pushSchoolMember();
       // ローカルの方が進んでいたら押し上げる
       if ((c.xp || 0) < data.profile.xp) pushCloudNow();
-      // 公式アカウント：クラウドに旧 Lv.100 相当のXPが残っていたら Lv.72 相当を書き戻す
-      if (data.profile.founder && (c.xp || 0) >= totalToReach(MAX_LEVEL)) pushCloudNow();
+      // 公式アカウント：クラウドのXPが Lv.72 相当でなければ書き戻す（旧 Lv.100 データの修復）
+      if (data.profile.founder && Math.round(Number(c.xp) || 0) !== founderXp()) pushCloudNow();
       if ((Number(c.iconUpdatedAt) || 0) < (Number(data.profile.iconUpdatedAt) || 0)) pushCloudNow();
       return c;
     }).catch(function () { return null; });
@@ -956,6 +957,8 @@
         f.level = fv.level;
         f.wpm = Math.round(c.bestWpm || 0);
         f.isDev = !!c.isDev;
+        // 公式認証バッジをフレンドにも反映（未設定のままにすると青にフォールバックする）
+        if (c.verifiedBadge !== undefined) f.verifiedBadge = String(c.verifiedBadge || '');
         f.icon = Icon.find(c.equippedIcon) ? c.equippedIcon
           : (Icon.find(c.equipped && c.equipped.icon) ? c.equipped.icon : Icon.DEFAULT);
         if (c.equippedTitle !== undefined) {
@@ -999,6 +1002,7 @@
         level: viewXp(c.xp, c.level, !!c.isDev).level,
         wpm: c.bestWpm || 0,
         isDev: !!c.isDev,
+        verifiedBadge: String(c.verifiedBadge || ''),
         icon: c.equippedIcon || (c.equipped && c.equipped.icon) || Icon.DEFAULT,
         title: c.equippedTitle || '',
         titleSong: c.favoriteSong || '',
@@ -1191,8 +1195,9 @@
     if (crec.friends) mergeFriendsMap(crec.friends);
     if (isFounder(rec.u)) {
       data.profile.founder = true;
-      var minXp = totalToReach(MAX_LEVEL);
-      if (data.profile.xp < minXp) data.profile.xp = minXp;
+      // 公式アカウントは常に Lv.72 相当（575,100 XP）
+      data.profile.xp = founderXp();
+      data.profile.founderLv72 = true;
     }
     setSession(key);   // ← リロード後もログイン状態を保つ
     save();
