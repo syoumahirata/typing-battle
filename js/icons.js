@@ -69,7 +69,7 @@
 
     /* ---------- ボーカル＆ギター（グリーン／マイク・ギター） ---------- */
     {
-      id: 'ic_omori', name: '大森元貴', sub: 'ボーカル＆ギター・ミセスカラー', price: 3000,
+      id: 'ic_omori', name: '大森元貴', sub: 'ボーカル＆ギター・ミセスカラー', price: 10000,
       svg: function (name, u) {
         return backdrop(u, '#07352a', '#2fbf87') +
           '<defs><linearGradient id="' + u + 'gd" x1="0" y1="0" x2="1" y2="0">' +
@@ -103,7 +103,7 @@
 
     /* ---------- キーボード＆フルート（ブルー） ---------- */
     {
-      id: 'ic_fujisawa', name: '藤澤涼架', sub: 'キーボード＆フルート', price: 2500,
+      id: 'ic_fujisawa', name: '藤澤涼架', sub: 'キーボード＆フルート', price: 7500,
       svg: function (name, u) {
         return backdrop(u, '#0a2440', '#3aa9f0') +
           bust({ hair: '#4b3524', cloth: '#0b2135' }) +
@@ -132,7 +132,7 @@
 
     /* ---------- エレキギター（マゼンタ） ---------- */
     {
-      id: 'ic_wakai', name: '若井滉斗', sub: 'エレキギター', price: 2200,
+      id: 'ic_wakai', name: '若井滉斗', sub: 'エレキギター', price: 7500,
       svg: function (name, u) {
         return backdrop(u, '#2a0a24', '#e0397f') +
           bust({ hair: '#1c1116', cloth: '#1a1030' }) +

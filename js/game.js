@@ -432,7 +432,7 @@
     if (G.mode === 'solo') {
       coins = Math.round((xp * 0.1 + G.words * 1.0) * (G.coinMul || 1));
     } else if (result === 'win') {
-      coins = Math.round((55 + G.keys * 0.15) * (G.coinMul || 1));
+      coins = Math.round((60 + G.keys * 0.15) * (G.coinMul || 1));
     } else {
       coins = Math.round((18 + G.keys * 0.08) * (G.coinMul || 1));
     }
