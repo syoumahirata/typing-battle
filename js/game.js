@@ -1,0 +1,428 @@
+/* =========================================================
+   game.js — タイピング本体（ひとり練習 / リアルタイム対戦）
+   ========================================================= */
+(function (global) {
+  'use strict';
+
+  var MAX_HP = 400;
+  var SUDDEN_AT = 60;     // 秒
+  var HARD_LIMIT = 180;   // 秒（引き分け判定）
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+  function mulberry32(a) {
+    return function () {
+      a |= 0; a = a + 0x6D2B79F5 | 0;
+      var t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function shuffle(arr, rnd) {
+    var a = arr.slice();
+    for (var i = a.length - 1; i > 0; i--) {
+      var j = Math.floor(rnd() * (i + 1));
+      var t = a[i]; a[i] = a[j]; a[j] = t;
+    }
+    return a;
+  }
+
+  var G = {
+    mode: null,
+    running: false,
+    engine: null,
+    hooks: {},
+    link: null,
+    role: null,
+    opponent: null,
+    sudden: false,
+    maxHp: MAX_HP,
+    hp: MAX_HP,
+    sent: 0,
+    pending: 0,
+    received: 0,
+    combo: 0,
+    maxCombo: 0,
+    keys: 0,
+    miss: 0,
+    chars: 0,
+    words: 0,
+    elapsed: 0,
+    startedAt: 0,
+    timer: null,
+    flushAt: 0,
+    duration: 60,
+    genre: 'daily',
+    deck: [],
+    deckIndex: 0,
+    rnd: Math.random,
+    lastResult: null
+  };
+
+  /* ---------------- word stream ---------------- */
+  function nextWord() {
+    if (G.deckIndex >= G.deck.length) {
+      G.deck = shuffle(WORDS.get(G.genre).words, G.rnd);
+      G.deckIndex = 0;
+    }
+    return G.deck[G.deckIndex++];
+  }
+
+  function currentWord() {
+    if (!G.engine) return '';
+    return G.engine.kana;
+  }
+
+  /* ---------------- rendering ---------------- */
+  function renderWord() {
+    var host = $('word-display');
+    if (!host || !G.engine) return;
+    var items = G.engine.render();
+    var html = '';
+    for (var i = 0; i < items.length; i++) {
+      var it = items[i];
+      var cls = 'k' + (it.done ? ' done' : '') + (it.cur ? ' cur' : '');
+      var kana = esc(it.kana);
+      var ruby = '';
+      if (it.romaji && it.romaji.toLowerCase() !== it.kana.toLowerCase()) {
+        var typed = esc(it.typed);
+        var rest = esc(it.romaji.slice(it.typed.length));
+        ruby = '<span class="ruby"><span class="t">' + typed + '</span><span class="r">' + rest + '</span></span>';
+      }
+      html += '<span class="' + cls + '"><span class="kanji">' + kana + '</span>' + ruby + '</span>';
+    }
+    host.innerHTML = html;
+
+    var bar = $('word-bar-fill');
+    if (bar) bar.style.width = Math.round(G.engine.progress * 100) + '%';
+
+    var hint = $('type-hint');
+    if (hint) {
+      var keys = G.engine.nextKeys();
+      if (G.mode === 'battle') hint.textContent = '次のキー: ' + (keys.length ? keys.join(' / ') : '—');
+      else hint.textContent = '次のキー: ' + (keys.length ? keys.join(' / ') : '—');
+    }
+  }
+
+  function setStats() {
+    var wpm = G.elapsed > 0.2 ? (G.keys / 5) / (G.elapsed / 60) : 0;
+    var acc = (G.keys + G.miss) > 0 ? (G.keys / (G.keys + G.miss)) * 100 : 100;
+    if ($('stat-time')) $('stat-time').textContent = G.elapsed.toFixed(1);
+    if ($('stat-combo')) $('stat-combo').textContent = G.combo;
+    if ($('stat-wpm')) $('stat-wpm').textContent = Math.round(wpm);
+    if ($('stat-acc')) $('stat-acc').textContent = Math.round(acc);
+    if (G.mode === 'solo' && $('stat-xp')) $('stat-xp').textContent = Math.round(liveXp());
+    return { wpm: wpm, acc: acc };
+  }
+
+  function liveXp() {
+    var wpm = G.elapsed > 0.2 ? (G.keys / 5) / (G.elapsed / 60) : 0;
+    var acc = (G.keys + G.miss) > 0 ? G.keys / (G.keys + G.miss) : 1;
+    return G.keys * 1.6 * (1 + wpm / 100) * (0.55 + 0.45 * acc);
+  }
+
+  function updateHp() {
+    var myPct = Math.max(0, Math.min(1, G.hp / G.maxHp));
+    var foeHp = Math.max(0, G.maxHp - G.sent);
+    var foePct = Math.max(0, Math.min(1, foeHp / G.maxHp));
+    if ($('hp-me-fill')) {
+      $('hp-me-fill').style.width = (myPct * 100) + '%';
+      $('hp-me-fill').classList.toggle('low', myPct <= 0.25);
+    }
+    if ($('hp-foe-fill')) {
+      $('hp-foe-fill').style.width = (foePct * 100) + '%';
+      $('hp-foe-fill').classList.toggle('low', foePct <= 0.25);
+    }
+    if ($('hp-me-num')) $('hp-me-num').textContent = Math.max(0, Math.round(G.hp));
+    if ($('hp-foe-num')) $('hp-foe-num').textContent = Math.max(0, Math.round(foeHp));
+  }
+
+  function shake() {
+    var el = $('screen-play');
+    if (!el) return;
+    el.classList.remove('shake');
+    void el.offsetWidth;
+    el.classList.add('shake');
+    setTimeout(function () { el.classList.remove('shake'); }, 320);
+  }
+
+  var garbageTimer = null;
+  function garbage(strong) {
+    var el = $('garbage');
+    if (!el) return;
+    el.classList.add('on');
+    var stage = $('typing-stage');
+    if (stage) stage.style.filter = 'blur(' + (strong ? 2.2 : 1.2) + 'px)';
+    clearTimeout(garbageTimer);
+    garbageTimer = setTimeout(function () {
+      el.classList.remove('on');
+      if (stage) stage.style.filter = '';
+    }, strong ? 620 : 380);
+  }
+
+  var comboPopTimer = null;
+  function comboPop(text) {
+    var el = $('combo-pop');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.remove('show');
+    void el.offsetWidth;
+    el.classList.add('show');
+    clearTimeout(comboPopTimer);
+    comboPopTimer = setTimeout(function () { el.classList.remove('show'); }, 750);
+  }
+
+  /* ---------------- typing ---------------- */
+  function handleKey(ch) {
+    if (!G.running || !G.engine) return false;
+
+    var res = G.engine.type(ch);
+    if (res.ok) {
+      G.keys += 1;
+      G.combo += 1;
+      if (G.combo > G.maxCombo) G.maxCombo = G.combo;
+      G.pending += 1 + Math.floor(G.combo / 12);
+      Sfx.play('key');
+      if (G.combo > 0 && G.combo % 25 === 0) {
+        Sfx.play('combo');
+        comboPop(G.combo + ' COMBO');
+      }
+      renderWord();
+      if (G.engine.complete) completeWord();
+    } else {
+      G.miss += 1;
+      if (G.combo >= 10) comboPop('MISS');
+      G.combo = 0;
+      Sfx.play('miss');
+      var cur = document.querySelector('.k.cur');
+      if (cur) {
+        cur.classList.remove('miss');
+        void cur.offsetWidth;
+        cur.classList.add('miss');
+      }
+      renderWord();
+    }
+    setStats();
+    return res.ok;
+  }
+
+  function completeWord() {
+    G.words += 1;
+    G.chars += G.engine.kana.length;
+    G.pending += 6 + Math.floor(G.combo / 5);
+    if (G.mode === 'battle') Sfx.play('attack');
+    G.engine = new Romaji.Engine(nextWord());
+    renderWord();
+  }
+
+  /* ---------------- battle protocol ---------------- */
+  function sendMsg(obj) {
+    if (G.link) G.link.send(obj);
+  }
+
+  function receive(m) {
+    if (!m) return;
+    if (m.t === 'atk') {
+      var d = Number(m.d) || 0;
+      var delta = d - G.received;
+      if (delta > 0) {
+        G.received = d;
+        G.hp = Math.max(0, G.maxHp - G.received);
+        updateHp();
+        Sfx.play('hit');
+        shake();
+        if (delta >= 8) garbage(delta >= 14);
+      }
+      if (typeof m.p === 'number' && $('foe-progress')) {
+        $('foe-progress').style.width = Math.max(0, Math.min(100, m.p)) + '%';
+      }
+      if (G.hp <= 0 && G.running) finish('lose');
+      return;
+    }
+    if (m.t === 'fin') {
+      if (!G.running) return;
+      if (m.result === 'lose') finish('win');
+      else if (m.result === 'win') finish('lose');
+      else finish('draw');
+      return;
+    }
+    if (m.t === 'bye') {
+      if (G.running) {
+        if (G.hooks.onOpponentLeft) G.hooks.onOpponentLeft();
+        finish('win');
+      }
+      return;
+    }
+    if (m.t === 'rematch' && G.hooks.onRematchRequest) G.hooks.onRematchRequest(m);
+  }
+
+  function flush(force) {
+    if (G.mode !== 'battle') return;
+    var now = Date.now();
+    if (!force && now - G.flushAt < 130) return;
+    G.flushAt = now;
+    if (G.pending > 0) {
+      G.sent += G.pending;
+      G.pending = 0;
+      updateHp();
+      if (G.sent >= G.maxHp && G.running) {
+        sendMsg({ t: 'atk', d: G.sent, p: Math.round(G.engine ? G.engine.progress * 100 : 100) });
+        finish('win');
+        return;
+      }
+    }
+    var p = G.engine ? Math.round(G.engine.progress * 100) : 0;
+    sendMsg({ t: 'atk', d: G.sent, p: p });
+  }
+
+  /* ---------------- loop ---------------- */
+  function tick() {
+    if (!G.running) return;
+    G.elapsed = (Date.now() - G.startedAt) / 1000;
+
+    if (G.mode === 'solo') {
+      setStats();
+      var left = G.duration - G.elapsed;
+      if (left <= 0) { finish('end'); return; }
+    } else {
+      setStats();
+      flush(false);
+      if (!G.sudden && G.elapsed >= SUDDEN_AT) {
+        G.sudden = true;
+        var s = $('sudden');
+        if (s) { s.classList.remove('show'); void s.offsetWidth; s.classList.add('show'); }
+      }
+      if (G.elapsed >= HARD_LIMIT) {
+        var foeHp = G.maxHp - G.sent;
+        finish(G.hp > foeHp ? 'win' : (G.hp < foeHp ? 'lose' : 'draw'));
+        return;
+      }
+    }
+  }
+
+  /* ---------------- start / finish ---------------- */
+  function reset() {
+    G.engine = null;
+    G.combo = 0; G.maxCombo = 0; G.keys = 0; G.miss = 0; G.chars = 0; G.words = 0;
+    G.hp = MAX_HP; G.maxHp = MAX_HP; G.sent = 0; G.pending = 0; G.received = 0;
+    G.elapsed = 0; G.sudden = false; G.lastResult = null;
+    if ($('foe-progress')) $('foe-progress').style.width = '0%';
+    updateHp();
+  }
+
+  function startSolo(opts) {
+    reset();
+    G.mode = 'solo';
+    G.genre = opts.genre || 'daily';
+    G.duration = opts.duration || 60;
+    G.rnd = Math.random;
+    G.deck = shuffle(WORDS.get(G.genre).words, G.rnd);
+    G.deckIndex = 0;
+    G.link = null;
+
+    document.body.classList.add('mode-solo');
+    document.body.classList.remove('mode-battle');
+
+    G.engine = new Romaji.Engine(nextWord());
+    renderWord();
+    setStats();
+
+    G.startedAt = Date.now();
+    G.running = true;
+    clearInterval(G.timer);
+    G.timer = setInterval(tick, 60);
+  }
+
+  function startBattle(opts) {
+    reset();
+    G.mode = 'battle';
+    G.role = opts.role;
+    G.link = opts.link;
+    G.opponent = opts.opponent || { name: 'RIVAL', level: 1 };
+    G.genre = opts.genre || 'daily';
+    G.rnd = mulberry32(opts.seed || 12345);
+    G.deck = shuffle(WORDS.get(G.genre).words, G.rnd);
+    G.deckIndex = 0;
+
+    document.body.classList.add('mode-battle');
+    document.body.classList.remove('mode-solo');
+
+    if ($('hp-me-name')) $('hp-me-name').textContent = Store.profile.name;
+    if ($('hp-me-lv')) $('hp-me-lv').textContent = 'Lv.' + Store.levelInfo(Store.profile.xp).level;
+    if ($('hp-foe-name')) $('hp-foe-name').textContent = G.opponent.name || 'RIVAL';
+    if ($('hp-foe-lv')) $('hp-foe-lv').textContent = 'Lv.' + (G.opponent.level || 1);
+    updateHp();
+
+    G.engine = new Romaji.Engine(nextWord());
+    renderWord();
+    setStats();
+
+    G.startedAt = Date.now();
+    G.running = true;
+    clearInterval(G.timer);
+    G.timer = setInterval(tick, 60);
+  }
+
+  function finish(result) {
+    if (!G.running) return;
+    G.running = false;
+    clearInterval(G.timer);
+    flush(true);
+
+    if (G.mode === 'battle') sendMsg({ t: 'fin', result: result });
+
+    var elapsed = Math.max(G.elapsed, 0.5);
+    var wpm = (G.keys / 5) / (elapsed / 60);
+    var acc = (G.keys + G.miss) > 0 ? G.keys / (G.keys + G.miss) : 1;
+    var score = Math.round(G.keys * 10 + G.maxCombo * 15 + (result === 'win' ? 300 : 0));
+
+    var xp = 0;
+    if (G.mode === 'solo') {
+      xp = Math.round(G.keys * 1.6 * (1 + wpm / 100) * (0.55 + 0.45 * acc) + G.maxCombo * 2);
+    } else {
+      xp = Math.round(60 + (result === 'win' ? 160 : 20) + G.keys * 0.7);
+    }
+
+    var payload = {
+      mode: G.mode,
+      result: result,
+      score: score,
+      wpm: wpm,
+      acc: acc * 100,
+      maxCombo: G.maxCombo,
+      keys: G.keys,
+      miss: G.miss,
+      words: G.words,
+      elapsed: elapsed,
+      xp: xp,
+      opponent: G.opponent,
+      sudden: G.sudden
+    };
+    G.lastResult = payload;
+    if (G.hooks.onEnd) G.hooks.onEnd(payload);
+  }
+
+  function stop(silent) {
+    if (!G.running) return;
+    G.running = false;
+    clearInterval(G.timer);
+    if (!silent && G.mode === 'battle') sendMsg({ t: 'bye' });
+  }
+
+  global.Game = {
+    startSolo: startSolo,
+    startBattle: startBattle,
+    stop: stop,
+    handleKey: handleKey,
+    receive: receive,
+    finish: finish,
+    get running() { return G.running; },
+    get mode() { return G.mode; },
+    get lastResult() { return G.lastResult; },
+    _state: G
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

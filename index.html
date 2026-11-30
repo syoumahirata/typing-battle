@@ -1,0 +1,334 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12102a">
+<title>TYPE BATTLE｜リアルタイム対戦タイピング</title>
+<meta name="description" content="日本語ローマ字対応。ルームコードで友達とリアルタイム対戦、ひとりでポイント稼ぎ、フレンドランキング。">
+<link rel="stylesheet" href="css/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%236c5cff'/%3E%3Ctext x='50' y='68' font-size='54' text-anchor='middle' fill='white' font-family='sans-serif'%3E⌨%3C/text%3E%3C/svg%3E">
+</head>
+<body>
+<div class="bg">
+  <span class="orb orb-1"></span>
+  <span class="orb orb-2"></span>
+  <span class="orb orb-3"></span>
+  <div class="grid-lines"></div>
+</div>
+
+<!-- ================= AUTH GATE ================= -->
+<div class="auth" id="auth" hidden>
+  <div class="auth-card">
+    <div class="auth-brand"><span class="brand-mark">⌨</span><span class="brand-text">TYPE<b>BATTLE</b></span></div>
+    <h1 id="auth-title">ログイン</h1>
+    <p class="auth-sub" id="auth-sub">ユーザー名とパスワードを入れてスタート</p>
+
+    <div class="auth-tabs">
+      <button type="button" class="atab is-on" data-tab="login">ログイン</button>
+      <button type="button" class="atab" data-tab="signup">アカウント作成</button>
+    </div>
+
+    <form id="auth-form" autocomplete="off">
+      <label class="field">
+        <span>ユーザー名</span>
+        <input id="auth-user" name="username" maxlength="16" autocomplete="username" placeholder="例: syouma" required>
+      </label>
+      <label class="field">
+        <span>パスワード</span>
+        <input id="auth-pass" name="password" type="password" maxlength="64" autocomplete="current-password" placeholder="4文字以上" required>
+      </label>
+      <label class="field" id="auth-pass2-wrap" hidden>
+        <span>パスワード（確認）</span>
+        <input id="auth-pass2" name="password2" type="password" maxlength="64" autocomplete="new-password" placeholder="もう一度入力">
+      </label>
+      <p class="auth-err" id="auth-err"></p>
+      <button class="btn btn-primary btn-lg" id="auth-submit" type="submit">ログイン</button>
+    </form>
+
+    <button class="auth-switch" id="auth-switch" type="button"><span id="auth-switch-text">はじめての人はアカウント作成</span> →</button>
+
+    <p class="auth-note">
+      アカウントは<strong>このブラウザ内にのみ</strong>保存されます（サーバー送信なし）。<br>
+      パスワードはPBKDF2-SHA256（ソルト付き）でハッシュ化して保存し、そのままの文字列は残しません。<br>
+      同じ端末でユーザーを切り替えると、スコア・フレンドはユーザーごとに分かれます。
+    </p>
+  </div>
+</div>
+
+<div id="app">
+  <header class="topbar">
+    <button class="brand" data-go="home" aria-label="ホームへ">
+      <span class="brand-mark">⌨</span>
+      <span class="brand-text">TYPE<b>BATTLE</b></span>
+    </button>
+    <div class="topbar-right">
+      <button id="btn-sound" class="icon-btn" title="サウンド ON/OFF" aria-label="サウンド切替">🔊</button>
+      <button id="btn-logout" class="logout-btn" title="ログアウト">ログアウト</button>
+      <button id="btn-me" class="me-chip" aria-label="プロフィール">
+        <span class="me-avatar" id="me-avatar">？</span>
+        <span class="me-info">
+          <b id="me-name">ゲスト</b>
+          <small><i id="me-lv">Lv.1</i><span id="me-xp">0 XP</span></small>
+        </span>
+      </button>
+    </div>
+  </header>
+
+  <main>
+    <!-- ================= HOME ================= -->
+    <section class="screen is-active" id="screen-home">
+      <div class="hero">
+        <p class="hero-kicker">ROMAJI TYPING BATTLE</p>
+        <h1>打って、削って、<em>勝ち抜け。</em></h1>
+        <p class="hero-lead">日本語ローマ字OK（し=si/shi、つ=tsu/tu…）。ルームコードで友達とリアルタイム対戦。ひとりでもポイントを稼いでフレンドと競える。</p>
+      </div>
+
+      <div class="mode-grid">
+        <button class="mode-card c-battle" data-go="battle">
+          <span class="mc-icon">⚔️</span>
+          <span class="mc-title">リアルタイム対戦</span>
+          <span class="mc-desc">ルームコードで待ち合わせ。コンボで攻撃してHPを削り合う。</span>
+          <span class="mc-go">ルームをつくる / 入る</span>
+        </button>
+        <button class="mode-card c-solo" data-go="solo">
+          <span class="mc-icon">🔥</span>
+          <span class="mc-title">ひとりで練習</span>
+          <span class="mc-desc">60秒でどこまで打てる？ スコアとXPを稼いでレベルアップ。</span>
+          <span class="mc-go">トレーニング開始</span>
+        </button>
+        <button class="mode-card c-rank" data-go="ranking">
+          <span class="mc-icon">🏆</span>
+          <span class="mc-title">フレンドランキング</span>
+          <span class="mc-desc">フレンドコードで友達を追加して、XPランキングで勝負。</span>
+          <span class="mc-go">ランキングを見る</span>
+        </button>
+      </div>
+
+      <div class="panel genre-panel">
+        <div class="panel-head">
+          <h2>お題ジャンル</h2>
+          <span class="muted" id="genre-note">対戦・練習の両方に反映されます</span>
+        </div>
+        <div class="chips" id="genre-chips"></div>
+      </div>
+
+      <div class="home-foot">
+        <div class="tip"><b>ヒント</b> スマホでもプレイ可能。キーボードが出ないときは画面下の入力バーをタップ。</div>
+        <div class="tip"><b>通信</b> 別端末同士はP2P（WebRTC）、同じブラウザの別タブはローカル通信でつながります。</div>
+      </div>
+    </section>
+
+    <!-- ================= BATTLE CONNECT ================= -->
+    <section class="screen" id="screen-battle">
+      <div class="screen-head">
+        <button class="back" data-go="home">← もどる</button>
+        <h1>リアルタイム対戦</h1>
+        <p class="muted">ルームコードを友達に伝えて、同じコードで入室してもらおう。</p>
+      </div>
+
+      <div class="connect-grid">
+        <div class="panel">
+          <h2 class="panel-title"><span class="badge badge-a">HOST</span> ルームをつくる</h2>
+          <p class="muted small">コードが発行されます。友達はそのコードで入室。</p>
+          <div class="room-code-box" id="room-code-box" hidden>
+            <span class="rc-label">ルームコード</span>
+            <strong id="room-code">-----</strong>
+            <button class="btn btn-ghost btn-sm" id="btn-copy-code">コピー</button>
+          </div>
+          <div class="wait-line" id="host-wait" hidden><span class="dot"></span><span id="host-wait-text">相手を待っています…</span></div>
+          <button class="btn btn-primary btn-lg" id="btn-create-room">ルームをつくる</button>
+          <button class="btn btn-ghost" id="btn-cancel-host" hidden>キャンセル</button>
+        </div>
+
+        <div class="panel">
+          <h2 class="panel-title"><span class="badge badge-b">GUEST</span> ルームに入る</h2>
+          <p class="muted small">友達から聞いた5文字のコードを入力。</p>
+          <form id="join-form" autocomplete="off">
+            <input id="join-code" class="code-input" inputmode="latin" maxlength="5" placeholder="ABCDE" aria-label="ルームコード" required>
+            <button class="btn btn-primary btn-lg" type="submit" id="btn-join">入室する</button>
+          </form>
+          <div class="wait-line" id="guest-wait" hidden><span class="dot"></span><span id="guest-wait-text">ルームを探しています…</span></div>
+        </div>
+      </div>
+
+      <div class="panel net-note">
+        <h3>つながらないとき</h3>
+        <ul class="bullets">
+          <li>同じWi-Fiで、両方の画面を開いたままにしてください。</li>
+          <li>同じブラウザの別タブ同士なら、ネットなしでもローカル通信でつながります。</li>
+          <li>P2P接続はPeerJSの公開シグナリングサーバーを利用します（<span id="net-status">確認中…</span>）。</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ================= PLAY ================= -->
+    <section class="screen" id="screen-play">
+      <div class="battle-head" id="battle-head">
+        <div class="fighter side-me">
+          <div class="f-top"><span class="f-name" id="hp-me-name">YOU</span><span class="f-lv" id="hp-me-lv">Lv.1</span></div>
+          <div class="hp"><span class="hp-fill" id="hp-me-fill"></span><span class="hp-num" id="hp-me-num">400</span></div>
+        </div>
+        <div class="vs-badge">VS</div>
+        <div class="fighter side-foe">
+          <div class="f-top"><span class="f-lv" id="hp-foe-lv">Lv.1</span><span class="f-name" id="hp-foe-name">RIVAL</span></div>
+          <div class="hp"><span class="hp-fill foe" id="hp-foe-fill"></span><span class="hp-num" id="hp-foe-num">400</span></div>
+        </div>
+      </div>
+
+      <div class="play-stats">
+        <div class="stat"><span class="s-label">TIME</span><b id="stat-time">0.0</b><small>s</small></div>
+        <div class="stat"><span class="s-label">COMBO</span><b id="stat-combo">0</b><small>×</small></div>
+        <div class="stat"><span class="s-label">WPM</span><b id="stat-wpm">0</b></div>
+        <div class="stat"><span class="s-label">ACC</span><b id="stat-acc">100</b><small>%</small></div>
+        <div class="stat solo-only"><span class="s-label">XP</span><b id="stat-xp">0</b></div>
+      </div>
+
+      <div class="typing-stage" id="typing-stage">
+        <div class="word-wrap">
+          <div class="word" id="word-display"></div>
+          <div class="word-bar"><span id="word-bar-fill"></span></div>
+        </div>
+        <div class="type-hint" id="type-hint">キーを打ってスタート</div>
+      </div>
+
+      <div class="play-foot">
+        <div class="progress-line foe-line battle-only">
+          <span class="pl-label">相手の進捗</span>
+          <div class="pl-bar"><span id="foe-progress"></span></div>
+        </div>
+        <button class="btn btn-ghost btn-sm" id="btn-quit">やめる</button>
+      </div>
+
+      <div class="combo-pop" id="combo-pop"></div>
+      <div class="garbage" id="garbage"></div>
+      <div class="sudden" id="sudden">SUDDEN DEATH</div>
+    </section>
+
+    <!-- ================= RESULT ================= -->
+    <section class="screen" id="screen-result">
+      <div class="result-card" id="result-card">
+        <div class="result-head">
+          <p class="result-kicker" id="result-kicker">RESULT</p>
+          <h1 id="result-title">おつかれさま！</h1>
+          <p class="result-sub" id="result-sub"></p>
+        </div>
+
+        <div class="xp-gain">
+          <span class="xp-label">獲得XP</span>
+          <strong id="result-xp">+0</strong>
+          <span class="lv-up" id="result-levelup" hidden>LEVEL UP!</span>
+        </div>
+
+        <div class="result-grid">
+          <div class="rg-item"><span>スコア</span><b id="r-score">0</b></div>
+          <div class="rg-item"><span>WPM</span><b id="r-wpm">0</b></div>
+          <div class="rg-item"><span>正確率</span><b id="r-acc">0%</b></div>
+          <div class="rg-item"><span>最大コンボ</span><b id="r-combo">0</b></div>
+          <div class="rg-item"><span>正解キー</span><b id="r-keys">0</b></div>
+          <div class="rg-item"><span>ミス</span><b id="r-miss">0</b></div>
+        </div>
+
+        <div class="level-line" id="level-line"></div>
+
+        <div class="result-actions">
+          <button class="btn btn-primary" id="btn-again">もういちど</button>
+          <button class="btn btn-ghost" id="btn-to-ranking">ランキング</button>
+          <button class="btn btn-ghost" data-go="home">ホーム</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= RANKING ================= -->
+    <section class="screen" id="screen-ranking">
+      <div class="screen-head">
+        <button class="back" data-go="home">← もどる</button>
+        <h1>フレンドランキング</h1>
+        <p class="muted">XPが多いほど上位。フレンドコードを交換して仲間を追加しよう。</p>
+      </div>
+
+      <div class="panel my-card">
+        <div class="my-card-top">
+          <div class="avatar-lg" id="rank-avatar">？</div>
+          <div class="my-card-info">
+            <input id="my-name-input" class="name-input" maxlength="12" aria-label="なまえ" placeholder="なまえ">
+            <div class="my-card-meta">
+              <span id="rank-lv">Lv.1</span>
+              <span id="rank-xp">0 XP</span>
+              <span id="rank-best">BEST 0 WPM</span>
+            </div>
+            <div class="lv-bar"><span id="rank-lvbar"></span></div>
+          </div>
+          <button class="btn btn-ghost btn-sm" id="btn-save-name">保存</button>
+        </div>
+
+        <div class="share-box">
+          <div>
+            <span class="sb-label">マイフレンドコード</span>
+            <strong id="my-friend-code">--------</strong>
+          </div>
+          <div class="sb-actions">
+            <button class="btn btn-ghost btn-sm" id="btn-copy-fc">コードをコピー</button>
+            <button class="btn btn-primary btn-sm" id="btn-share-card">スコアカードをコピー</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-head">
+          <h2>ランキング</h2>
+          <span class="muted small" id="rank-count">1人</span>
+        </div>
+        <div class="rank-list" id="rank-list"></div>
+      </div>
+
+      <div class="panel">
+        <h2 class="panel-title">フレンドを追加</h2>
+        <p class="muted small">相手の「スコアカード」を貼り付けるか、フレンドコードで追加（相手がアプリを開いていれば自動取得）。</p>
+        <form id="add-friend-form" class="add-form" autocomplete="off">
+          <input id="friend-input" class="friend-input" placeholder="スコアカード / フレンドコード" aria-label="フレンドコードまたはスコアカード">
+          <button class="btn btn-primary" type="submit">追加</button>
+        </form>
+        <p class="muted tiny" id="add-friend-msg"></p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="foot">
+    <span>TYPE BATTLE</span> · 日本語ローマ字対応 · 音は右上の🔊で切替
+  </footer>
+</div>
+
+<!-- ================= OVERLAYS ================= -->
+<div class="countdown" id="countdown" hidden>
+  <div class="cd-inner">
+    <div class="cd-num" id="cd-num">3</div>
+    <div class="cd-text" id="cd-text">READY?</div>
+  </div>
+</div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-card">
+    <h2 id="modal-title">タイトル</h2>
+    <div id="modal-body" class="modal-body"></div>
+    <div class="modal-actions" id="modal-actions"></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- mobile input -->
+<input id="capture" class="capture" type="text" inputmode="latin" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-hidden="true" tabindex="-1">
+
+<script src="vendor/peerjs.min.js"></script>
+<script src="js/romaji.js"></script>
+<script src="js/words.js"></script>
+<script src="js/sfx.js"></script>
+<script src="js/store.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/net.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,434 @@
+/* =========================================================
+   store.js — アカウント・プロフィール・XP・フレンド
+   ※ サーバーレス構成: アカウントはこのブラウザ内（LocalStorage）にのみ保存
+   ※ パスワードは Web Crypto（PBKDF2-SHA256 / ソルト付き）でハッシュ化して保存
+   データ層を差し替えやすいよう、読み書きはこのファイルに集約しています。
+   ========================================================= */
+(function (global) {
+  'use strict';
+
+  var ACC_KEY = 'typebattle.accounts.v2';
+  var SESSION_KEY = 'typebattle.session.v2';
+  var ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  var PBKDF2_ITER = 120000;
+
+  var accounts = null;
+  var data = null;
+  var sessionName = null;
+
+  /* ---------------- helpers ---------------- */
+  function readJSON(key) {
+    try {
+      var raw = global.localStorage.getItem(key);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) { return null; }
+  }
+  function writeJSON(key, obj) {
+    try { global.localStorage.setItem(key, JSON.stringify(obj)); return true; }
+    catch (e) { return false; }
+  }
+  function userKey(u) { return 'typebattle.user.' + encodeURIComponent(u) + '.v2'; }
+
+  function randomId(len) {
+    var s = '';
+    var buf = new Uint8Array(len);
+    if (global.crypto && global.crypto.getRandomValues) global.crypto.getRandomValues(buf);
+    else for (var i = 0; i < len; i++) buf[i] = Math.floor(Math.random() * 256);
+    for (var j = 0; j < len; j++) s += ALPHA.charAt(buf[j] % ALPHA.length);
+    return s;
+  }
+
+  function bufToB64(buf) {
+    var bytes = new Uint8Array(buf), b = '';
+    for (var i = 0; i < bytes.length; i++) b += String.fromCharCode(bytes[i]);
+    return btoa(b);
+  }
+  function b64ToBuf(s) {
+    var bin = atob(s), out = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out;
+  }
+
+  /* 純JS SHA-256（crypto.subtle が使えない環境のフォールバック） */
+  function sha256Hex(str) {
+    function rightRotate(v, a) { return (v >>> a) | (v << (32 - a)); }
+    var K = [], H = [], i, j;
+    var primes = [], n = 2;
+    while (primes.length < 64) {
+      var isP = true;
+      for (var d = 2; d * d <= n; d++) if (n % d === 0) { isP = false; break; }
+      if (isP) primes.push(n);
+      n++;
+    }
+    for (i = 0; i < 64; i++) K[i] = (Math.pow(primes[i], 1 / 3) % 1 * 0x100000000) | 0;
+    var h0 = 0x6a09e667, h1 = 0xbb67ae85, h2 = 0x3c6ef372, h3 = 0xa54ff53a,
+        h4 = 0x510e527f, h5 = 0x9b05688c, h6 = 0x1f83d9ab, h7 = 0x5be0cd19;
+
+    var bytes = [];
+    for (i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      if (c < 128) bytes.push(c);
+      else if (c < 2048) { bytes.push(192 | c >> 6, 128 | c & 63); }
+      else { bytes.push(224 | c >> 12, 128 | c >> 6 & 63, 128 | c & 63); }
+    }
+    var bitLen = bytes.length * 8;
+    bytes.push(0x80);
+    while (bytes.length % 64 !== 56) bytes.push(0);
+    for (i = 7; i >= 0; i--) bytes.push((bitLen / Math.pow(2, i * 8)) & 255);
+
+    for (j = 0; j < bytes.length; j += 64) {
+      var w = [];
+      for (i = 0; i < 16; i++) {
+        w[i] = (bytes[j + i * 4] << 24) | (bytes[j + i * 4 + 1] << 16) | (bytes[j + i * 4 + 2] << 8) | bytes[j + i * 4 + 3];
+      }
+      for (i = 16; i < 64; i++) {
+        var s0 = rightRotate(w[i - 15], 7) ^ rightRotate(w[i - 15], 18) ^ (w[i - 15] >>> 3);
+        var s1 = rightRotate(w[i - 2], 17) ^ rightRotate(w[i - 2], 19) ^ (w[i - 2] >>> 10);
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) | 0;
+      }
+      var a = h0, b = h1, c2 = h2, d2 = h3, e = h4, f = h5, g = h6, h = h7;
+      for (i = 0; i < 64; i++) {
+        var S1 = rightRotate(e, 6) ^ rightRotate(e, 11) ^ rightRotate(e, 25);
+        var ch = (e & f) ^ (~e & g);
+        var t1 = (h + S1 + ch + K[i] + w[i]) | 0;
+        var S0 = rightRotate(a, 2) ^ rightRotate(a, 13) ^ rightRotate(a, 22);
+        var maj = (a & b) ^ (a & c2) ^ (b & c2);
+        var t2 = (S0 + maj) | 0;
+        h = g; g = f; f = e; e = (d2 + t1) | 0;
+        d2 = c2; c2 = b; b = a; a = (t1 + t2) | 0;
+      }
+      h0 = (h0 + a) | 0; h1 = (h1 + b) | 0; h2 = (h2 + c2) | 0; h3 = (h3 + d2) | 0;
+      h4 = (h4 + e) | 0; h5 = (h5 + f) | 0; h6 = (h6 + g) | 0; h7 = (h7 + h) | 0;
+    }
+    var out = '';
+    [h0, h1, h2, h3, h4, h5, h6, h7].forEach(function (v) {
+      for (var k = 7; k >= 0; k--) out += ((v >>> (k * 4)) & 15).toString(16);
+    });
+    return out;
+  }
+
+  function subtleOK() {
+    return !!(global.crypto && global.crypto.subtle && global.crypto.subtle.importKey);
+  }
+
+  function hashPassword(password, salt, algo, iter) {
+    if (algo === 'pbkdf2' && subtleOK()) {
+      var enc = new TextEncoder();
+      return global.crypto.subtle.importKey('raw', enc.encode(password), { name: 'PBKDF2' }, false, ['deriveBits'])
+        .then(function (key) {
+          return global.crypto.subtle.deriveBits(
+            { name: 'PBKDF2', salt: b64ToBuf(salt), iterations: iter, hash: 'SHA-256' }, key, 256
+          );
+        })
+        .then(function (bits) { return bufToB64(bits); });
+    }
+    // フォールバック（同一オリジン/ローカルのみを想定）
+    return new Promise(function (resolve) {
+      var h = sha256Hex(salt + '|' + password);
+      for (var i = 1; i < Math.min(iter, 20000); i++) h = sha256Hex(h + salt);
+      resolve(h);
+    });
+  }
+
+  /* ---------------- accounts ---------------- */
+  function loadAccounts() {
+    if (accounts) return accounts;
+    accounts = readJSON(ACC_KEY);
+    if (!accounts || !accounts.users) accounts = { version: 2, users: {} };
+    return accounts;
+  }
+
+  function normUser(u) { return String(u || '').trim(); }
+  function keyUser(u) { return normUser(u).toLowerCase(); }
+
+  function validate(username, password, password2, isSignup) {
+    var u = normUser(username);
+    if (u.length < 2) return 'ユーザー名は2文字以上で入力してください';
+    if (u.length > 16) return 'ユーザー名は16文字までです';
+    if (!/^[A-Za-z0-9_\-ぁ-んァ-ヶ一-龠]+$/.test(u)) return 'ユーザー名に使えない文字が含まれています';
+    if (!password || password.length < 4) return 'パスワードは4文字以上にしてください';
+    if (isSignup && password !== password2) return 'パスワードが一致しません';
+    return null;
+  }
+
+  function defaults(name) {
+    return {
+      v: 2,
+      profile: {
+        id: randomId(8),
+        name: name || '',
+        xp: 0,
+        bestWpm: 0,
+        bestScore: 0,
+        bestCombo: 0,
+        plays: 0,
+        wins: 0,
+        losses: 0,
+        keys: 0
+      },
+      friends: [],
+      settings: { muted: false, genre: 'daily' }
+    };
+  }
+
+  function signMap(ok, extra) {
+    return Object.assign({ ok: ok }, extra || {});
+  }
+
+  function signup(username, password, password2) {
+    var err = validate(username, password, password2, true);
+    if (err) return Promise.resolve(signMap(false, { error: err }));
+
+    var acc = loadAccounts();
+    var key = keyUser(username);
+    if (acc.users[key]) return Promise.resolve(signMap(false, { error: 'このユーザー名はすでに使われています' }));
+
+    var salt = bufToB64(global.crypto && global.crypto.getRandomValues ? (function () {
+      var a = new Uint8Array(16); global.crypto.getRandomValues(a); return a;
+    })() : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+    var algo = subtleOK() ? 'pbkdf2' : 'sha256';
+    var iter = algo === 'pbkdf2' ? PBKDF2_ITER : 20000;
+
+    return hashPassword(password, salt, algo, iter).then(function (hash) {
+      acc.users[key] = {
+        u: normUser(username),
+        salt: salt,
+        hash: hash,
+        algo: algo,
+        iter: iter,
+        created: Date.now()
+      };
+      writeJSON(ACC_KEY, acc);
+
+      var fresh = defaults(normUser(username));
+      writeJSON(userKey(key), fresh);
+      setSession(key);
+      data = fresh;
+      return signMap(true, { user: normUser(username) });
+    });
+  }
+
+  function login(username, password) {
+    var err = validate(username, password, password, false);
+    if (err) return Promise.resolve(signMap(false, { error: err }));
+
+    var acc = loadAccounts();
+    var key = keyUser(username);
+    var rec = acc.users[key];
+    if (!rec) return Promise.resolve(signMap(false, { error: 'このユーザー名のアカウントがありません。新規作成してください' }));
+
+    return hashPassword(password, rec.salt, rec.algo, rec.iter).then(function (hash) {
+      if (hash !== rec.hash) return signMap(false, { error: 'パスワードが違います' });
+      setSession(key);
+      open(key);
+      return signMap(true, { user: rec.u });
+    });
+  }
+
+  function setSession(key) {
+    sessionName = key;
+    try { global.localStorage.setItem(SESSION_KEY, key); } catch (e) {}
+  }
+
+  function sessionUser() {
+    try { return global.localStorage.getItem(SESSION_KEY) || null; } catch (e) { return null; }
+  }
+
+  function open(key) {
+    var acc = loadAccounts();
+    if (!acc.users[key]) return false;
+    sessionName = key;
+    data = readJSON(userKey(key));
+    if (!data || !data.profile) {
+      data = defaults(acc.users[key].u);
+      save();
+    }
+    if (!data.profile.id) data.profile.id = randomId(8);
+    if (!data.profile.name) data.profile.name = acc.users[key].u;
+    if (!Array.isArray(data.friends)) data.friends = [];
+    if (!data.settings) data.settings = { muted: false, genre: 'daily' };
+    save();
+    return true;
+  }
+
+  function logout() {
+    try { global.localStorage.removeItem(SESSION_KEY); } catch (e) {}
+    sessionName = null;
+    data = null;
+  }
+
+  /* ---------------- data ---------------- */
+  function load() {
+    if (data) return data;
+    var key = sessionUser();
+    if (key && open(key)) return data;
+    data = defaults('');
+    return data;
+  }
+
+  function save() {
+    if (!data) return;
+    var key = sessionName || sessionUser();
+    if (!key) return;
+    writeJSON(userKey(key), data);
+  }
+
+  /* ---------- level ---------- */
+  function xpToNext(level) { return 400 + 220 * (level - 1); }
+  function totalToReach(level) {
+    var sum = 0;
+    for (var l = 1; l < level; l++) sum += xpToNext(l);
+    return sum;
+  }
+  function levelInfo(xp) {
+    var level = 1;
+    while (xp >= totalToReach(level + 1) && level < 99) level++;
+    var base = totalToReach(level);
+    var next = totalToReach(level + 1);
+    return {
+      level: level,
+      inLevel: xp - base,
+      need: next - base,
+      ratio: Math.min(1, (xp - base) / (next - base)),
+      remaining: Math.max(0, next - xp)
+    };
+  }
+
+  /* ---------- profile ---------- */
+  function addXp(amount) {
+    var p = data.profile;
+    var before = levelInfo(p.xp).level;
+    p.xp = Math.max(0, Math.round(p.xp + amount));
+    var after = levelInfo(p.xp).level;
+    save();
+    return { gained: amount, levelBefore: before, levelAfter: after, leveled: after > before };
+  }
+
+  function setName(name) {
+    var n = String(name || '').trim().slice(0, 12);
+    if (!n) n = data.profile.id.slice(0, 3);
+    data.profile.name = n;
+    save();
+    return n;
+  }
+
+  function recordRun(stats) {
+    var p = data.profile;
+    p.plays += 1;
+    if (stats.wpm > p.bestWpm) p.bestWpm = Math.round(stats.wpm);
+    if (stats.score > p.bestScore) p.bestScore = Math.round(stats.score);
+    if (stats.maxCombo > p.bestCombo) p.bestCombo = stats.maxCombo;
+    p.keys += stats.keys || 0;
+    if (stats.result === 'win') p.wins += 1;
+    if (stats.result === 'lose') p.losses += 1;
+    save();
+  }
+
+  /* ---------- friends ---------- */
+  function selfCard() {
+    var p = data.profile;
+    return { id: p.id, name: p.name, xp: p.xp, level: levelInfo(p.xp).level, wpm: p.bestWpm, updated: Date.now() };
+  }
+
+  function addFriend(card) {
+    if (!card || !card.id) return { ok: false, reason: 'コードが読み取れませんでした' };
+    if (card.id === data.profile.id) return { ok: false, reason: '自分自身のコードです' };
+    var existing = null;
+    for (var i = 0; i < data.friends.length; i++) {
+      if (data.friends[i].id === card.id) existing = data.friends[i];
+    }
+    var entry = {
+      id: card.id,
+      name: String(card.name || 'フレンド').slice(0, 12),
+      xp: Math.max(0, Math.round(card.xp || 0)),
+      level: card.level || levelInfo(card.xp || 0).level,
+      wpm: Math.round(card.wpm || 0),
+      updated: card.updated || Date.now(),
+      source: card.source || 'card'
+    };
+    if (existing) {
+      Object.assign(existing, entry);
+      save();
+      return { ok: true, updated: true, friend: existing };
+    }
+    data.friends.push(entry);
+    save();
+    return { ok: true, updated: false, friend: entry };
+  }
+
+  function removeFriend(id) {
+    data.friends = data.friends.filter(function (f) { return f.id !== id; });
+    save();
+  }
+
+  function getFriend(id) {
+    for (var i = 0; i < data.friends.length; i++) if (data.friends[i].id === id) return data.friends[i];
+    return null;
+  }
+
+  /* ---------- share code ---------- */
+  function b64enc(str) {
+    var bytes = new TextEncoder().encode(str);
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin);
+  }
+  function b64dec(s) {
+    var bin = atob(s);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+
+  function encodeCard(card) {
+    try {
+      return 'TB1:' + b64enc(JSON.stringify({ i: card.id, n: card.name, x: card.xp, w: card.wpm }));
+    } catch (e) { return ''; }
+  }
+
+  function decodeCard(text) {
+    var s = String(text || '').trim();
+    if (!s) return null;
+    var m = s.match(/TB1:([A-Za-z0-9+/=]+)/);
+    if (m) {
+      try {
+        var o = JSON.parse(b64dec(m[1]));
+        if (o && o.i) return { id: o.i, name: o.n || 'フレンド', xp: o.x || 0, wpm: o.w || 0 };
+      } catch (e) { return null; }
+    }
+    var c = s.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (/^[A-Z23456789]{8}$/.test(c)) return { id: c, name: '', xp: null };
+    return null;
+  }
+
+  global.Store = {
+    /* accounts */
+    signup: signup,
+    login: login,
+    logout: logout,
+    open: open,
+    sessionUser: sessionUser,
+    get currentUser() { return sessionName || sessionUser(); },
+    get accountsCount() { return Object.keys(loadAccounts().users).length; },
+
+    /* data */
+    load: load,
+    save: save,
+    get data() { return data; },
+    get profile() { return data ? data.profile : defaults('').profile; },
+    get friends() { return data ? data.friends : []; },
+    get settings() { return data ? data.settings : { muted: false, genre: 'daily' }; },
+    levelInfo: levelInfo,
+    xpToNext: xpToNext,
+    addXp: addXp,
+    setName: setName,
+    recordRun: recordRun,
+    selfCard: selfCard,
+    addFriend: addFriend,
+    removeFriend: removeFriend,
+    getFriend: getFriend,
+    encodeCard: encodeCard,
+    decodeCard: decodeCard,
+    randomId: randomId
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

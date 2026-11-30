@@ -1,0 +1,537 @@
+/* =========================================================
+   main.js — 起動・画面の配線・通信フロー
+   ========================================================= */
+(function (global) {
+  'use strict';
+
+  function $(id) { return document.getElementById(id); }
+
+  var ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  var COARSE = false;
+
+  var battle = {
+    role: null,
+    code: null,
+    room: null,
+    link: null,
+    opponent: null,
+    helloSent: false,
+    starting: false,
+    kind: null
+  };
+
+  var busyJoin = false;
+
+  function genCode() {
+    var s = '';
+    for (var i = 0; i < 5; i++) s += ALPHA.charAt(Math.floor(Math.random() * ALPHA.length));
+    return s;
+  }
+
+  /* ================= boot ================= */
+  var started = false;
+
+  function boot() {
+    Auth.init({
+      onAuthed: function () {
+        // セッションを保存済み。ユーザーごとのデータを読み直すためリロード
+        location.reload();
+      }
+    });
+
+    var sess = Store.sessionUser();
+    if (sess && Store.open(sess)) {
+      Auth.hide();
+      startApp();
+    } else {
+      Auth.show('login');
+    }
+  }
+
+  function startApp() {
+    if (started) return;
+    started = true;
+
+    Store.load();
+    Sfx.setMuted(!!Store.settings.muted);
+    COARSE = !!(global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
+
+    UI.init();
+
+    Game.hooks = {
+      onEnd: onGameEnd,
+      onOpponentLeft: function () { UI.toast('相手が退出しました'); },
+      onRematchRequest: onRematchRequest
+    };
+
+    bindNavigation();
+    bindBattleScreen();
+    bindRanking();
+    bindKeys();
+    bindQuitAndAgain();
+
+    // ランキングの「自分」カードは開くたび更新
+    UI.renderRanking();
+
+    var status = $('net-status');
+    if (status) {
+      status.textContent = Net.peerReady()
+        ? 'P2P: オンライン（別端末OK）'
+        : 'P2P: オフライン（同じブラウザの別タブのみ）';
+    }
+
+    // フレンドコードの「オンライン取得」窓口
+    try { Net.servePresence(Store.profile.id, function () { return Store.selfCard(); }); } catch (e) {}
+
+    UI.renderHeader();
+  }
+
+  /* ================= navigation ================= */
+  function bindNavigation() {
+    document.addEventListener('click', function (e) {
+      var el = e.target.closest('[data-go]');
+      if (!el) return;
+      var to = el.getAttribute('data-go');
+      if (to === 'battle') {
+        UI.go('battle');
+        return;
+      }
+      if (to === 'ranking') { UI.go('ranking'); return; }
+      if (to === 'home') { leaveBattle(); UI.go('home'); return; }
+    });
+
+    var soloCard = document.querySelector('.mode-card.c-solo');
+    if (soloCard) {
+      soloCard.addEventListener('click', function () {
+        UI.modal({
+          title: 'ひとりで練習',
+          html: '<p>制限時間を選んでスタート。正解キー・コンボ・正確率でXPが決まります。</p>' +
+                '<p style="margin-top:8px">ジャンル: <b>' + WORDS.get(Store.settings.genre).label + '</b>（ホームで変更できます）</p>',
+          actions: [
+            { label: '60秒でスタート', cls: 'btn-primary', onClick: function () { startSolo(60); } },
+            { label: '30秒でスタート', onClick: function () { startSolo(30); } },
+            { label: 'キャンセル' }
+          ]
+        });
+      });
+    }
+  }
+
+  function startSolo(duration) {
+    Sfx.init();
+    UI.go('play');
+    UI.countdown(function () {
+      Game.startSolo({ genre: Store.settings.genre, duration: duration });
+      focusCapture();
+    });
+  }
+
+  /* ================= typing input ================= */
+  function bindKeys() {
+    var capture = $('capture');
+
+    global.addEventListener('keydown', function (e) {
+      if (!Game.running || UI.screen !== 'play') {
+        if (e.key === 'Escape') UI.closeModal();
+        return;
+      }
+      if (e.ctrlKey || e.metaKey || e.altKey) return;
+      if (e.key === ' ' || e.key === 'Spacebar') {
+        e.preventDefault();
+        Game.handleKey(' ');
+        return;
+      }
+      if (e.key === 'Backspace') { e.preventDefault(); return; }
+      if (e.key && e.key.length === 1) {
+        e.preventDefault();
+        Game.handleKey(e.key);
+      }
+    });
+
+    if (capture) {
+      capture.addEventListener('input', function () {
+        var v = capture.value || '';
+        capture.value = '';
+        for (var i = 0; i < v.length; i++) Game.handleKey(v.charAt(i));
+      });
+      capture.addEventListener('keydown', function (e) {
+        if (e.key === ' ') e.preventDefault();
+      });
+    }
+
+    var stage = $('typing-stage');
+    if (stage) {
+      stage.addEventListener('click', function () {
+        if (Game.running) focusCapture();
+      });
+    }
+  }
+
+  function focusCapture() {
+    var capture = $('capture');
+    if (!capture) return;
+    if (COARSE) {
+      try { capture.focus({ preventScroll: true }); } catch (e) { capture.focus(); }
+    }
+  }
+
+  /* ================= battle screen ================= */
+  function bindBattleScreen() {
+    $('btn-create-room').addEventListener('click', createRoom);
+    $('btn-cancel-host').addEventListener('click', function () {
+      leaveBattle();
+      resetHostUI();
+    });
+
+    $('join-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      joinRoom($('join-code').value);
+    });
+
+    var input = $('join-code');
+    input.addEventListener('input', function () {
+      input.value = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
+    });
+
+    var copy = $('btn-copy-code');
+    if (copy) {
+      copy.addEventListener('click', function () {
+        if (battle.code) UI.copy(battle.code, 'ルームコードをコピーしました');
+      });
+    }
+  }
+
+  function resetHostUI() {
+    if ($('room-code-box')) $('room-code-box').hidden = true;
+    if ($('host-wait')) $('host-wait').hidden = true;
+    if ($('btn-cancel-host')) $('btn-cancel-host').hidden = true;
+    if ($('btn-create-room')) $('btn-create-room').disabled = false;
+    if ($('room-code')) $('room-code').textContent = '-----';
+  }
+
+  function createRoom() {
+    leaveBattle();
+    Sfx.init();
+
+    var code = genCode();
+    battle.role = 'host';
+    battle.code = code;
+
+    if ($('room-code')) $('room-code').textContent = code;
+    if ($('room-code-box')) $('room-code-box').hidden = false;
+    if ($('host-wait')) $('host-wait').hidden = false;
+    if ($('host-wait-text')) $('host-wait-text').textContent = '相手を待っています… コードを伝えてね';
+    if ($('btn-cancel-host')) $('btn-cancel-host').hidden = false;
+    if ($('btn-create-room')) $('btn-create-room').disabled = true;
+
+    battle.room = Net.hostRoom(code, {
+      onlink: function (link, kind) {
+        adoptLink(link, kind, 'host');
+      },
+      onclose: function () {
+        if (Game.running) {
+          UI.toast('相手との接続が切れました');
+          Game.finish('win');
+        }
+      },
+      onerror: function (err) {
+        if (err && err.type === 'unavailable-id') {
+          UI.toast('コードが使われていました。もう一度お試しください');
+        }
+      }
+    });
+  }
+
+  function joinRoom(raw) {
+    var code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length !== 5) {
+      UI.toast('5文字のルームコードを入力してください');
+      return;
+    }
+    if (busyJoin) return;
+    busyJoin = true;
+    leaveBattle();
+    Sfx.init();
+
+    battle.role = 'guest';
+    battle.code = code;
+    if ($('guest-wait')) $('guest-wait').hidden = false;
+    if ($('guest-wait-text')) $('guest-wait-text').textContent = code + ' のルームを探しています…';
+    if ($('btn-join')) $('btn-join').disabled = true;
+
+    Net.joinRoom(code, 10000).then(function (res) {
+      busyJoin = false;
+      if ($('btn-join')) $('btn-join').disabled = false;
+      if ($('guest-wait')) $('guest-wait').hidden = true;
+      adoptLink(res.link, res.kind, 'guest');
+    }).catch(function (err) {
+      busyJoin = false;
+      if ($('btn-join')) $('btn-join').disabled = false;
+      if ($('guest-wait')) $('guest-wait').hidden = true;
+      UI.toast(err && err.message ? err.message : 'ルームに入れませんでした');
+    });
+  }
+
+  function adoptLink(link, kind, role) {
+    battle.link = link;
+    battle.kind = kind;
+    battle.helloSent = false;
+    battle.starting = false;
+
+    link.onmessage = onBattleMessage;
+    link.onclose = function () {
+      battle.link = null;
+      if (Game.running) {
+        UI.toast('相手との接続が切れました');
+        Game.finish('win');
+      }
+    };
+
+    if ($('host-wait-text') && role === 'host') $('host-wait-text').textContent = '相手と接続しました。まもなく開始…';
+    if ($('guest-wait')) $('guest-wait').hidden = true;
+
+    Sfx.play('join');
+    sendHello();
+  }
+
+  function sendHello() {
+    if (!battle.link) return;
+    battle.helloSent = true;
+    var p = Store.profile;
+    battle.link.send({
+      t: 'hello',
+      name: p.name,
+      level: Store.levelInfo(p.xp).level,
+      xp: p.xp,
+      card: Store.selfCard()
+    });
+  }
+
+  function onBattleMessage(m) {
+    if (!m || !m.t) return;
+
+    if (m.t === 'hello') {
+      battle.opponent = {
+        name: m.name || 'RIVAL',
+        level: m.level || 1,
+        xp: m.xp || 0,
+        card: m.card || null
+      };
+      if (!battle.helloSent) sendHello();
+      if (battle.role === 'host' && !battle.starting) {
+        battle.starting = true;
+        var seed = Math.floor(Math.random() * 1e9);
+        var genre = Store.settings.genre;
+        battle.link.send({ t: 'start', seed: seed, genre: genre });
+        beginBattle({ role: 'host', seed: seed, genre: genre });
+      }
+      return;
+    }
+
+    if (m.t === 'start') {
+      if (battle.starting) return;
+      battle.starting = true;
+      beginBattle({ role: 'guest', seed: m.seed, genre: m.genre || Store.settings.genre });
+      return;
+    }
+
+    if (m.t === 'rematch') {
+      if (Game.running) return;
+      battle.starting = true;
+      UI.toast('再戦が始まります！');
+      beginBattle({ role: 'guest', seed: m.seed, genre: m.genre || Store.settings.genre });
+      return;
+    }
+
+    Game.receive(m);
+  }
+
+  function beginBattle(opts) {
+    if (!battle.link) { UI.toast('接続がありません'); return; }
+    UI.go('play');
+    if ($('battle-head')) {
+      if ($('hp-me-name')) $('hp-me-name').textContent = Store.profile.name;
+      if ($('hp-foe-name')) $('hp-foe-name').textContent = (battle.opponent && battle.opponent.name) || 'RIVAL';
+    }
+    UI.countdown(function () {
+      Game.startBattle({
+        role: opts.role,
+        link: battle.link,
+        opponent: battle.opponent,
+        seed: opts.seed,
+        genre: opts.genre
+      });
+      focusCapture();
+    });
+  }
+
+  function leaveBattle() {
+    if (battle.link) {
+      try { battle.link.close(); } catch (e) {}
+      battle.link = null;
+    }
+    if (battle.room) {
+      try { battle.room.close(); } catch (e) {}
+      battle.room = null;
+    }
+    battle.role = null;
+    battle.code = null;
+    battle.opponent = null;
+    battle.helloSent = false;
+    battle.starting = false;
+    busyJoin = false;
+  }
+
+  /* ================= result flow ================= */
+  function onGameEnd(payload) {
+    var after = Store.addXp(payload.xp);
+    Store.recordRun({
+      wpm: payload.wpm,
+      score: payload.score,
+      maxCombo: payload.maxCombo,
+      keys: payload.keys,
+      result: payload.result
+    });
+    UI.renderHeader();
+
+    // フレンド追加ボタン（対戦相手のカードがあれば）
+    var actions = $('result-actions');
+    var oldBtn = $('btn-add-rival');
+    if (oldBtn) oldBtn.remove();
+    if (payload.mode === 'battle' && battle.opponent && battle.opponent.card && actions) {
+      var card = battle.opponent.card;
+      if (!Store.getFriend(card.id)) {
+        var b = document.createElement('button');
+        b.id = 'btn-add-rival';
+        b.className = 'btn btn-ghost';
+        b.textContent = '相手をフレンドに追加';
+        b.addEventListener('click', function () {
+          var r = Store.addFriend({ id: card.id, name: card.name, xp: card.xp, wpm: card.wpm, source: 'battle' });
+          UI.toast(r.ok ? 'フレンドに追加しました' : r.reason);
+          UI.renderRanking();
+          b.remove();
+        });
+        actions.appendChild(b);
+      }
+    }
+
+    UI.showResult(payload, after);
+
+    if (after.leveled) {
+      Sfx.play('levelup');
+    } else if (payload.mode === 'battle' && payload.result === 'lose') {
+      Sfx.play('lose');
+    } else {
+      Sfx.play('win');
+    }
+  }
+
+  function onRematchRequest(m) {
+    if (Game.running) return;
+    battle.starting = true;
+    UI.toast('相手が再戦を希望しています');
+    beginBattle({ role: 'guest', seed: m.seed, genre: m.genre || Store.settings.genre });
+  }
+
+  function bindQuitAndAgain() {
+    var quit = $('btn-quit');
+    if (quit) {
+      quit.addEventListener('click', function () {
+        UI.modal({
+          title: 'プレイをやめますか？',
+          html: '<p>このプレイのスコアは保存されません。</p>',
+          actions: [
+            { label: 'やめる', cls: 'btn-primary', onClick: function () { Game.stop(false); UI.go('home'); } },
+            { label: 'つづける' }
+          ]
+        });
+      });
+    }
+
+    var again = $('btn-again');
+    if (again) {
+      again.addEventListener('click', function () {
+        if (Game.mode === 'battle') {
+          if (!battle.link || !battle.link.alive) {
+            UI.toast('相手との接続が切れています');
+            UI.go('home');
+            return;
+          }
+          var seed = Math.floor(Math.random() * 1e9);
+          var genre = Store.settings.genre;
+          battle.link.send({ t: 'rematch', seed: seed, genre: genre });
+          battle.starting = true;
+          UI.go('play');
+          UI.countdown(function () {
+            Game.startBattle({
+              role: 'host',
+              link: battle.link,
+              opponent: battle.opponent,
+              seed: seed,
+              genre: genre
+            });
+            focusCapture();
+          });
+        } else {
+          startSolo(60);
+        }
+      });
+    }
+
+    var rankBtn = $('btn-to-ranking');
+    if (rankBtn) rankBtn.addEventListener('click', function () { UI.go('ranking'); });
+  }
+
+  /* ================= ranking / friends ================= */
+  function bindRanking() {
+    var form = $('add-friend-form');
+    if (!form) return;
+
+    form.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var raw = $('friend-input').value;
+      var msg = $('add-friend-msg');
+      var card = Store.decodeCard(raw);
+
+      if (!card) {
+        if (msg) msg.textContent = 'コードの形式が違います。スコアカード全体か、8文字のフレンドコードを入れてください。';
+        return;
+      }
+
+      if (card.xp === null || card.xp === undefined) {
+        if (msg) msg.textContent = 'オンラインで取得しています…（相手がアプリを開いている必要があります）';
+        Net.fetchCard(card.id, 7000).then(function (c) {
+          applyFriend(c, msg);
+        }).catch(function (err) {
+          if (msg) msg.textContent = (err && err.message ? err.message : '取得できませんでした') +
+            '。「スコアカードをコピー」の文字列を貼り付ける方法も使えます。';
+        });
+      } else {
+        applyFriend(card, msg);
+      }
+    });
+  }
+
+  function applyFriend(card, msg) {
+    var r = Store.addFriend({
+      id: card.id,
+      name: card.name || ('フレンド' + String(card.id).slice(0, 3)),
+      xp: card.xp,
+      wpm: card.wpm,
+      source: 'card'
+    });
+    if (msg) msg.textContent = r.ok ? (r.updated ? 'フレンド情報を更新しました' : 'フレンドに追加しました') : r.reason;
+    if (r.ok) {
+      $('friend-input').value = '';
+      UI.renderRanking();
+      Sfx.play('join');
+    }
+  }
+
+  /* ================= go ================= */
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})(typeof window !== 'undefined' ? window : globalThis);
