@@ -692,7 +692,12 @@
     if (c.nickname && (!p.name || p.name === accountName())) { p.name = String(c.nickname).slice(0, 12); changed = true; }
     if (c.id && !p.id) { p.id = c.id; changed = true; }
     if (typeof c.coins === 'number' && c.coins > (p.coins || 0)) { p.coins = c.coins; changed = true; }
-    if (typeof c.earnedCoins === 'number' && c.earnedCoins > (p.earnedCoins || 0)) { p.earnedCoins = Math.round(c.earnedCoins); changed = true; }
+    if (typeof c.earnedCoins === 'number') {
+      if (c.earnedCoins > (p.earnedCoins || 0)) { p.earnedCoins = Math.round(c.earnedCoins); changed = true; }
+    } else if (typeof c.coins === 'number') {
+      // プレイ獲得の区別がない旧データ：所持コインをそのままプレイ獲得分として扱う
+      if ((p.earnedCoins || 0) < Math.round(c.coins)) { p.earnedCoins = Math.round(c.coins); changed = true; }
+    }
     if (Array.isArray(c.ownedGear)) {
       if (!Array.isArray(p.owned)) p.owned = defaultOwned();
       c.ownedGear.forEach(function (id) { if (p.owned.indexOf(id) < 0) { p.owned.push(id); changed = true; } });
@@ -947,7 +952,12 @@
     local.profile.plays = Math.max(local.profile.plays || 0, crec.plays || 0);
     local.profile.bestWpm = Math.max(local.profile.bestWpm || 0, crec.bestWpm || 0);
     local.profile.coins = Math.max(local.profile.coins || 0, Math.round(crec.coins || 0));
-    local.profile.earnedCoins = Math.max(local.profile.earnedCoins || 0, Math.round(crec.earnedCoins || 0));
+    if (typeof crec.earnedCoins === 'number') {
+      local.profile.earnedCoins = Math.max(local.profile.earnedCoins || 0, Math.round(crec.earnedCoins));
+    } else {
+      // 旧データ（earnedCoins 未保存）：所持コインをプレイ獲得分として引き継ぐ
+      local.profile.earnedCoins = Math.max(local.profile.earnedCoins || 0, local.profile.coins || 0);
+    }
     if (Array.isArray(crec.ownedGear)) {
       if (!Array.isArray(local.profile.owned)) local.profile.owned = defaultOwned();
       crec.ownedGear.forEach(function (id) {
