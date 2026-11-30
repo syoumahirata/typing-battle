@@ -125,6 +125,11 @@
     return '<span class="dev-badge"><span>👑</span><span class="dev-text">デベロッパ</span></span>';
   }
 
+  /** 公式認証バッジ（ui.js のものと同じデザイン） */
+  function verifiedBadge() {
+    return UI.verifiedBadge();
+  }
+
   function setStats() {
     var wpm = G.elapsed > 0.2 ? (G.keys / 5) / (G.elapsed / 60) : 0;
     var acc = (G.keys + G.miss) > 0 ? (G.keys / (G.keys + G.miss)) * 100 : 100;
@@ -391,7 +396,7 @@
 
     if ($('hp-me-name')) {
       $('hp-me-name').innerHTML = esc(Store.profile.name) +
-        (Store.isFounder(Store.currentUser) ? ' ' + devBadge() : '');
+        (Store.isFounder(Store.currentUser) ? ' ' + verifiedBadge() + ' ' + devBadge() : '');
     }
     if ($('hp-me-avatar')) $('hp-me-avatar').innerHTML = Icon.html(Store.equippedIcon(), Store.profile.name);
     if ($('hp-foe-avatar')) {
@@ -404,7 +409,7 @@
     if ($('hp-me-lv')) $('hp-me-lv').textContent = 'Lv.' + Store.levelInfo(Store.profile.xp).level;
     if ($('hp-foe-name')) {
       $('hp-foe-name').innerHTML = esc(G.opponent.name || 'RIVAL') +
-        (G.opponent.dev ? ' ' + devBadge() : '');
+        (G.opponent.dev ? ' ' + verifiedBadge() + ' ' + devBadge() : '');
     }
     if ($('hp-foe-lv')) $('hp-foe-lv').textContent = 'Lv.' + (G.opponent.level || 1);
     updateHp();

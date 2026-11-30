@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#12102a">
 <title>TYPE BATTLE｜リアルタイム対戦タイピング</title>
 <meta name="description" content="日本語ローマ字対応。ルームコードで友達とリアルタイム対戦、ひとりでポイント稼ぎ、フレンドランキング。">
-<link rel="stylesheet" href="css/style.css?v=24">
+<link rel="stylesheet" href="css/style.css?v=25">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%236c5cff'/%3E%3Ctext x='50' y='68' font-size='54' text-anchor='middle' fill='white' font-family='sans-serif'%3E⌨%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -75,7 +75,7 @@
       <button id="btn-me" class="me-chip" aria-label="プロフィール">
         <span class="me-avatar" id="me-avatar">？</span>
         <span class="me-info">
-          <b id="me-name">ゲスト</b>
+          <span class="me-name-row"><b id="me-name">ゲスト</b><span class="vf-badge" id="me-verified" role="img" aria-label="公式認証" hidden></span></span>
           <small><i id="me-lv">Lv.1</i><span id="me-xp">0 XP</span></small>
           <small class="me-at" id="me-user">@guest</small>
         </span>
@@ -87,7 +87,7 @@
     <!-- ================= HOME ================= -->
     <section class="screen is-active" id="screen-home">
       <div class="hero">
-        <p class="hero-kicker">ROMAJI TYPING BATTLE <span class="hero-lv" id="hero-lv">Lv.1</span> <span id="hero-title"></span> <span class="dev-badge" id="hero-dev" hidden><span>👑</span><span class="dev-text">デベロッパ</span></span></p>
+        <p class="hero-kicker">ROMAJI TYPING BATTLE <span class="hero-lv" id="hero-lv">Lv.1</span> <span id="hero-title"></span> <span class="vf-badge" id="hero-verified" role="img" aria-label="公式認証" hidden></span> <span class="dev-badge" id="hero-dev" hidden><span>👑</span><span class="dev-text">デベロッパ</span></span></p>
         <h1>打って、削って、<em>勝ち抜け。</em></h1>
         <p class="hero-lead">日本語ローマ字OK（し=si/shi、つ=tsu/tu…）。ルームコードで友達とリアルタイム対戦。ひとりでもポイントを稼いでフレンドと競える。</p>
       </div>
@@ -288,7 +288,8 @@
         <button class="back" data-go="home">← もどる</button>
         <h1>🛒 ショップ・装備</h1>
         <p class="muted">コインで装備・アイコン・称号を買って、対戦を有利に＆自分らしく。有料装備は1回買うと<strong>5回ぶん</strong>使えます。<br>
-        🎮 がついた称号・アイコンは<strong>ゲームをプレイして稼いだコイン専用</strong>です（新規登録プレセントなどの配布コインでは買えません）。</p>
+        🎮 がついた称号・アイコンは<strong>ゲームをプレイして稼いだコイン専用</strong>です（新規登録プレセントなどの配布コインでは買えません）。<br>
+        🎰 <strong>ガチャなら配布コインでもOK</strong>。価格が高いアイテムほど当たりにくいので、狙ってみよう。</p>
         <div class="shop-wallet">所持コイン <strong id="shop-coins">0</strong> 🪙<span class="wallet-earned">うちプレイ獲得 <strong id="shop-earned">0</strong> 🪙</span></div>
       </div>
       <div class="shop-grid" id="shop-grid"></div>
@@ -314,6 +315,7 @@
               <span id="rank-best">BEST 0 WPM</span>
               <span id="rank-school-name">🏫 未所属</span>
               <span id="rank-title"></span>
+              <span class="vf-badge" id="rank-verified" role="img" aria-label="公式認証" hidden></span>
               <span id="rank-founder" class="dev-badge" hidden><span>👑</span><span class="dev-text">デベロッパ</span></span>
             </div>
             <div class="lv-bar"><span id="rank-lvbar"></span></div>
@@ -428,18 +430,19 @@
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="vendor/jsQR.js"></script>
-<script src="js/romaji.js?v=24"></script>
-<script src="js/words.js?v=24"></script>
-<script src="js/custom.js?v=24"></script>
-<script src="js/gear.js?v=24"></script>
-<script src="js/icons.js?v=24"></script>
-<script src="js/titles.js?v=24"></script>
-<script src="js/sfx.js?v=24"></script>
-<script src="js/store.js?v=24"></script>
-<script src="js/auth.js?v=24"></script>
-<script src="js/net.js?v=24"></script>
-<script src="js/game.js?v=24"></script>
-<script src="js/ui.js?v=24"></script>
-<script src="js/main.js?v=24"></script>
+<script src="js/romaji.js?v=25"></script>
+<script src="js/words.js?v=25"></script>
+<script src="js/custom.js?v=25"></script>
+<script src="js/gear.js?v=25"></script>
+<script src="js/icons.js?v=25"></script>
+<script src="js/titles.js?v=25"></script>
+<script src="js/gacha.js?v=25"></script>
+<script src="js/sfx.js?v=25"></script>
+<script src="js/store.js?v=25"></script>
+<script src="js/auth.js?v=25"></script>
+<script src="js/net.js?v=25"></script>
+<script src="js/game.js?v=25"></script>
+<script src="js/ui.js?v=25"></script>
+<script src="js/main.js?v=25"></script>
 </body>
 </html>

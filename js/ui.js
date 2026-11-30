@@ -14,8 +14,22 @@
   var SCREENS = ['home', 'battle', 'play', 'result', 'ranking', 'shop'];
   var current = 'home';
 
+  /* 公式認証バッジ（オリジナルSVG：青いギザギザの円＋白いチェック） */
+  var VERIFIED_SVG =
+    '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+      '<path d="M12 2A6.4 6.4 0 0 1 17 3.34A6.4 6.4 0 0 1 20.66 7A6.4 6.4 0 0 1 22 12A6.4 6.4 0 0 1 20.66 17A6.4 6.4 0 0 1 17 20.66A6.4 6.4 0 0 1 12 22A6.4 6.4 0 0 1 7 20.66A6.4 6.4 0 0 1 3.34 17A6.4 6.4 0 0 1 2 12A6.4 6.4 0 0 1 3.34 7A6.4 6.4 0 0 1 7 3.34A6.4 6.4 0 0 1 12 2Z" fill="#1d9bf0"/>' +
+      '<path d="M7.3 12.2l3.2 3.2 6.2-6.3" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>' +
+    '</svg>';
+
   var UI = {
     onResultAgain: null,
+
+    /** 公式認証バッジのSVG（色・大きさは .vf-badge で調整） */
+    verifiedSVG: function () { return VERIFIED_SVG; },
+    /** 名前の横に並べる公式認証バッジ */
+    verifiedBadge: function () {
+      return '<span class="vf-badge" role="img" aria-label="公式認証" title="公式認証アカウント">' + VERIFIED_SVG + '</span>';
+    },
 
     init: function () {
       this.renderHeader();
@@ -85,6 +99,10 @@
       ['hdr-dev', 'hero-dev'].forEach(function (id) {
         var el = $(id);
         if (el) el.hidden = !isDev;
+      });
+      ['me-verified', 'hero-verified'].forEach(function (id) {
+        var el = $(id);
+        if (el) { el.innerHTML = UI.verifiedSVG(); el.hidden = !isDev; }
       });
 
       var soundBtn = $('btn-sound');
@@ -193,6 +211,7 @@
       var owned = p.owned || [];
       host.innerHTML = '';
 
+      host.appendChild(this.buildGachaPanel());
       host.appendChild(this.buildIconPanel());
       host.appendChild(this.buildTitlePanel());
 
@@ -292,6 +311,19 @@
         });
       });
 
+      Array.prototype.forEach.call(host.querySelectorAll('[data-gacha]'), function (b) {
+        b.addEventListener('click', function () {
+          var parts = b.getAttribute('data-gacha').split('|');
+          UI.runGacha(parts[0], parts[1] === '5' ? 5 : 1);
+        });
+      });
+
+      Array.prototype.forEach.call(host.querySelectorAll('[data-gacha-rates]'), function (b) {
+        b.addEventListener('click', function () {
+          UI.showGachaRates(b.getAttribute('data-gacha-rates'));
+        });
+      });
+
       Array.prototype.forEach.call(host.querySelectorAll('[data-buy]'), function (b) {
         b.addEventListener('click', function () {
           var parts = b.getAttribute('data-buy').split('|');
@@ -306,6 +338,201 @@
           UI.renderHeader();
         });
       });
+    },
+
+    /* ---------- ガチャ（ショップ内） ---------- */
+    buildGachaPanel: function () {
+      var p = Store.profile;
+      var coins = Math.round(p.coins || 0);
+      var panel = document.createElement('div');
+      panel.className = 'panel shop-panel gacha-panel';
+
+      var html = '<div class="panel-head"><h2>🎰 ガチャ</h2>' +
+        '<span class="muted tiny">所持コイン（新規登録プレゼントの配布コインもOK）で回せます。🎮限定アイテムもガチャなら当たる！</span></div>' +
+        '<div class="gacha-grid">';
+
+      Gacha.list().forEach(function (g) {
+        var can1 = coins >= g.unit;
+        var can5 = coins >= g.multi;
+        var ssr = g.entries.filter(function (e) { return e.rarity === 'SSR'; });
+        var save = g.unit * 5 - g.multi;
+
+        html += '<div class="gacha-card gacha-' + g.id + '">' +
+          '<div class="gacha-head"><span class="gacha-emoji">' + g.icon + '</span>' +
+            '<span class="gacha-title"><b>' + esc(g.name) + '</b><small>' + esc(g.desc) + '</small></span></div>' +
+          '<div class="gacha-ssr"><span class="gr-badge tier-ssr">SSR</span>' +
+            ssr.map(function (e) {
+              return '<span class="gacha-ssr-item">' + esc(e.name) + '<em>' + e.price.toLocaleString() + '🪙</em></span>';
+            }).join('') + '</div>' +
+          '<div class="gacha-note">' +
+            (g.kind === 'gear'
+              ? '当たるたびに残り使用回数 +' + Gear.USES_PER_BUY + '回'
+              : '所持済みは <b>' + g.refund.toLocaleString() + '🪙</b> 還元') +
+            ' ・ <button class="gacha-rate-link" data-gacha-rates="' + g.id + '">提供割合を見る</button>' +
+          '</div>' +
+          '<div class="gacha-btns">' +
+            '<button class="btn btn-sm btn-primary" data-gacha="' + g.id + '|1"' + (can1 ? '' : ' disabled') + '>1回 ' + g.unit.toLocaleString() + ' 🪙</button>' +
+            '<button class="btn btn-sm btn-primary" data-gacha="' + g.id + '|5"' + (can5 ? '' : ' disabled') + '>5連 ' + g.multi.toLocaleString() + ' 🪙<em class="gacha-save">' + save.toLocaleString() + 'お得</em></button>' +
+          '</div></div>';
+      });
+
+      html += '</div>';
+      panel.innerHTML = html;
+      return panel;
+    },
+
+    /** ガチャの演出 → 結果モーダル */
+    runGacha: function (typeId, count) {
+      var def = Gacha.find(typeId);
+      if (!def) return;
+      var n = count === 5 ? 5 : 1;
+      var cost = n === 5 ? def.multi : def.unit;
+      var coins = Math.round(Store.profile.coins || 0);
+      if (coins < cost) {
+        UI.toast('コインが足りません（あと ' + (cost - coins).toLocaleString() + ' 🪙）');
+        return;
+      }
+
+      var box = $('modal');
+
+      // 抽選中の演出（ドキドキ）
+      var strip = [];
+      var pool = Gacha.sortedEntries(def);
+      for (var i = 0; i < 14; i++) {
+        strip.push(pool[Math.floor(Math.random() * pool.length)].name);
+      }
+      UI.modal({
+        title: '🎰 ' + def.name + '（' + (n === 5 ? '5連' : '1回') + '）',
+        html: '<div class="gacha-roll">' +
+          '<div class="gacha-reel"><div class="gacha-reel-track">' +
+            strip.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') +
+          '</div></div>' +
+          '<p class="gacha-roll-text">抽選中<span class="dots">…</span></p></div>',
+        actions: []
+      });
+      if (box) box.classList.add('gacha-rolling');
+
+      var r = Store.rollGacha(def.id, n);
+      if (!r.ok) {
+        if (box) box.classList.remove('gacha-rolling');
+        UI.closeModal();
+        UI.toast(r.error);
+        return;
+      }
+
+      var best = Gacha.bestTier(r.results);
+      var delay = best === 'SSR' ? 1600 : (best === 'SR' ? 1200 : 850);
+      setTimeout(function () {
+        if (box) box.classList.remove('gacha-rolling');
+        UI.showGachaResult(def, r);
+        UI.renderShop();
+        UI.renderHeader();
+        UI.renderRanking();
+      }, delay);
+    },
+
+    _gachaThumb: function (x) {
+      if (x.kind === 'icon') {
+        return '<span class="ic-thumb gr-ic">' + Icon.html(x.id, Store.profile.name) + '</span>';
+      }
+      if (x.kind === 'title') {
+        return Title.html(x.id, Store.favoriteSong());
+      }
+      var f = Gear.findAny(x.id);
+      return '<span class="gr-emoji">' + (f ? esc(f.item.icon) : '⚔️') + '</span>';
+    },
+
+    showGachaResult: function (def, r) {
+      var best = Gacha.bestTier(r.results);
+      var songNew = r.results.some(function (x) {
+        var t = x.kind === 'title' ? Title.find(x.id) : null;
+        return x.isNew && t && t.song;
+      });
+
+      var html = '<div class="gacha-summary">' +
+        '<span>' + (r.count === 5 ? '5連' : '1回') + ' <b>' + r.cost.toLocaleString() + '🪙</b></span>' +
+        (r.refund ? '<span class="gs-refund">残念賞の還元 +' + r.refund.toLocaleString() + '🪙</span>' : '') +
+        '<span class="gs-coins">のこり ' + r.coins.toLocaleString() + '🪙</span></div>';
+
+      html += '<div class="gacha-results">';
+      r.results.forEach(function (x, i) {
+        var tag, tagCls;
+        if (x.kind === 'gear') {
+          tag = '+5回（残り' + x.left + '回）'; tagCls = 'is-uses';
+          if (x.isNew) { tag = 'NEW! / +5回'; tagCls = 'is-new'; }
+        } else if (x.isNew) {
+          tag = 'NEW!'; tagCls = 'is-new';
+        } else {
+          tag = '還元 +' + (x.refund || 0).toLocaleString() + '🪙'; tagCls = 'is-dupe';
+        }
+
+        html += '<div class="gacha-result ' + Gacha.TIERS[x.rarity].cls + '" style="animation-delay:' + (i * 110) + 'ms">' +
+          '<span class="gr-badge ' + Gacha.TIERS[x.rarity].cls + '">' + x.rarity + '</span>' +
+          '<span class="gr-thumb">' + UI._gachaThumb(x) + '</span>' +
+          '<span class="gr-main"><b>' + esc(x.name) + '</b>' +
+            '<small>' + (x.price ? x.price.toLocaleString() + '🪙相当' : '') + '</small></span>' +
+          '<span class="gr-tag ' + tagCls + '">' + esc(tag) + '</span></div>';
+      });
+      html += '</div>';
+
+      if (songNew) {
+        html += '<label class="field gacha-song-field"><span>好きな曲名（24文字まで・あとから変更できます）</span>' +
+          '<input id="gacha-song" maxlength="24" value="' + Title.esc(Store.favoriteSong()) + '" placeholder="曲名を入力"></label>';
+      }
+
+      var actions = [{
+        label: songNew ? '受け取る' : 'とじる', cls: 'btn-primary',
+        onClick: function () {
+          if (!songNew) return;
+          var el = $('gacha-song');
+          var song = Title.cleanSong(el ? el.value : '');
+          if (!song) { UI.toast('曲名はあとからショップで設定できます'); return; }
+          Store.setFavoriteSong(song);
+          UI.renderShop(); UI.renderHeader(); UI.renderRanking();
+        }
+      }, {
+        label: 'もう1回', cls: 'btn-ghost',
+        onClick: function () { UI.runGacha(def.id, 1); }
+      }];
+
+      UI.modal({ title: '🎉 ガチャ結果', html: html, actions: actions });
+      var box = $('modal');
+      if (box) {
+        box.classList.add('gacha-done');
+        if (best === 'SSR') box.classList.add('gacha-hit-ssr');
+        else if (best === 'SR') box.classList.add('gacha-hit-sr');
+      }
+      Sfx.play(best === 'SSR' || best === 'SR' ? 'win' : 'join');
+    },
+
+    /** 提供割合（確率一覧） */
+    showGachaRates: function (typeId) {
+      var def = Gacha.find(typeId);
+      if (!def) return;
+
+      var html = '<div class="gacha-rates-head">' +
+        '<span>' + def.icon + ' ' + esc(def.name) + '</span>' +
+        '<span class="grh-price">1回 ' + def.unit.toLocaleString() + '🪙 ／ 5連 ' + def.multi.toLocaleString() + '🪙</span></div>' +
+        '<p class="muted tiny">合計 100%。価格が高いアイテムほど当たりにくくなっています。' +
+        (def.kind === 'gear' ? '装備は当たるたびに残り使用回数 +' + Gear.USES_PER_BUY + '回。' : '所持済みは ' + def.refund.toLocaleString() + '🪙 還元。') + '</p>' +
+        '<div class="gacha-rates">';
+
+      Gacha.tierRows(def).forEach(function (t) {
+        var tier = Gacha.TIERS[t.rarity];
+        html += '<div class="gr-tier">' +
+          '<div class="gr-tier-head"><span class="gr-badge ' + tier.cls + '">' + tier.id + '</span>' +
+            '<span class="gr-tier-name">' + tier.note + '（' + t.count + '種）</span>' +
+            '<span class="gr-tier-pct">' + t.percent.toFixed(1) + '%</span></div>';
+        Gacha.sortedEntries(def).filter(function (e) { return e.rarity === t.rarity; }).forEach(function (e) {
+          html += '<div class="gr-item"><span class="gr-item-name">' + esc(e.name) + '</span>' +
+            '<span class="gr-item-price">' + e.price.toLocaleString() + '🪙</span>' +
+            '<span class="gr-item-pct">' + Gacha.pct(e.w).toFixed(1) + '%</span></div>';
+        });
+        html += '</div>';
+      });
+
+      html += '</div>';
+      UI.modal({ title: '🎲 提供割合', html: html, actions: [{ label: 'とじる', cls: 'btn-primary' }] });
     },
 
     /* ---------- 称号（ショップ内） ---------- */
@@ -425,6 +652,10 @@
       if ($('rank-xp')) $('rank-xp').textContent = p.xp.toLocaleString() + ' XP';
       if ($('rank-best')) $('rank-best').textContent = 'BEST ' + (p.bestWpm || 0) + ' WPM';
       if ($('rank-founder')) $('rank-founder').hidden = !Store.isFounder(Store.currentUser);
+      if ($('rank-verified')) {
+        $('rank-verified').innerHTML = UI.verifiedSVG();
+        $('rank-verified').hidden = !Store.isFounder(Store.currentUser);
+      }
       if ($('rank-lvbar')) $('rank-lvbar').style.width = Math.round(lv.ratio * 100) + '%';
       if ($('my-friend-code')) $('my-friend-code').textContent = p.id;
       if ($('rank-school-name')) {
@@ -450,7 +681,7 @@
           '<span class="rk-avatar">' + Icon.html(r.icon || Icon.DEFAULT, r.name) + '</span>' +
           '<span class="rk-main"><span class="rk-name">' + esc(r.name) +
           (r.me ? ' <small style="color:var(--violet-2)">YOU</small>' : '') +
-          (r.isDev ? ' <span class="dev-badge"><span>👑</span><span class="dev-text">デベロッパ</span></span>' : '') +
+          (r.isDev ? ' ' + UI.verifiedBadge() + ' <span class="dev-badge"><span>👑</span><span class="dev-text">デベロッパ</span></span>' : '') +
           (r.title ? ' ' + Title.html(r.title, r.titleSong) : '') +
           '</span>' +
           '<span class="rk-meta">Lv.' + r.level + ' · ' + (r.me ? '@' + esc(Store.accountName() || r.id) : (r.user ? '@' + esc(r.user) : esc(r.id))) + (r.wpm ? ' · BEST ' + r.wpm + ' WPM' : '') + '</span></span>' +
@@ -522,7 +753,9 @@
           '<span class="rk-pos">' + medal + '</span>' +
           '<span class="rk-avatar">' + Icon.html(r.icon || Icon.DEFAULT, r.name) + '</span>' +
           '<span class="rk-main"><span class="rk-name">' + esc(r.name) +
-          (me ? ' <small style="color:var(--violet-2)">YOU</small>' : '') + '</span>' +
+          (me ? ' <small style="color:var(--violet-2)">YOU</small>' : '') +
+          (Store.isFounder(r.user) ? ' ' + UI.verifiedBadge() + ' <span class="dev-badge"><span>👑</span><span class="dev-text">デベロッパ</span></span>' : '') +
+          '</span>' +
           '<span class="rk-meta">Lv.' + r.level + ' · @' + esc(r.user) + '</span></span>' +
           '<span class="rk-xp">' + Number(r.xp).toLocaleString() + ' XP</span>';
         host.appendChild(row);
@@ -761,6 +994,7 @@
       var body = $('modal-body');
       var actions = $('modal-actions');
       if (!box) return;
+      box.classList.remove('gacha-rolling', 'gacha-done', 'gacha-hit-ssr', 'gacha-hit-sr');
       title.textContent = opts.title || '';
       body.innerHTML = opts.html || '';
       actions.innerHTML = '';

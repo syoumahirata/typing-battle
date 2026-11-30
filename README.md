@@ -6,7 +6,7 @@
 
 ![TYPE BATTLE](preview.png)
 
-スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png) / [ショップ](screenshots/shop.png) / [アイコン](screenshots/icons.png) / [対戦のアイコン](screenshots/icons-battle.png) / [装備の破損](screenshots/gear-durability.png) / [校内ランキング](screenshots/school.png) / [学校コード未登録のエラー](screenshots/school-error.png) / [称号](screenshots/titles.png) / [じぶんで指定](screenshots/custom-theme.png) / [新規登録ボーナス](screenshots/welcome-modal.png) / [新規登録ボーナスとショップ](screenshots/welcome-coins.png) / [限定称号（プレイ獲得コイン専用）](screenshots/welcome-coins-titles.png) / [アカウント削除](screenshots/account-delete.png)
+スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png) / [ショップ](screenshots/shop.png) / [ガチャ](screenshots/gacha.png) / [アイコン](screenshots/icons.png) / [対戦のアイコン](screenshots/icons-battle.png) / [装備の破損](screenshots/gear-durability.png) / [校内ランキング](screenshots/school.png) / [学校コード未登録のエラー](screenshots/school-error.png) / [称号](screenshots/titles.png) / [じぶんで指定](screenshots/custom-theme.png) / [新規登録ボーナス](screenshots/welcome-modal.png) / [新規登録ボーナスとショップ](screenshots/welcome-coins.png) / [限定称号（プレイ獲得コイン専用）](screenshots/welcome-coins-titles.png) / [アカウント削除](screenshots/account-delete.png)
 
 ---
 
@@ -83,6 +83,7 @@ typing-battle-game/          ← リポジトリのルート
 │  ├─ gear.js            装備カタログ（武器・防具・お守り）
 │  ├─ icons.js           アイコン（アバター）カタログ＝すべてオリジナルのインラインSVG
 │  ├─ titles.js          称号カタログ（20種＋好きな曲3色＋ミセスファン3色）
+│  ├─ gacha.js           ガチャ（アイコン/称号/装備）の重み付き抽選と提供割合
 │  ├─ custom.js          「じぶんで指定」お題のキーワード生成（辞書＋Wikipedia）
 │  └─ （store.js 内）    学校コード・校内ランキング（/schools）
 │  ├─ sfx.js             Web Audio の効果音（外部ファイルなし・ミュート可）
@@ -177,6 +178,30 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 - **耐久（使用回数）**: コインで買う有料装備は **1回の購入で5戦ぶん**。リアルタイム対戦を1戦終えるごとに装備中の有料装備の残り回数が1减り、ショップに「残り ○回」と出ます。0回になると壊れて所有から外れ、そのスロットは初期装備（無料）に戻ります（結果画面に「装備が壊れました」を表示）。初期装備とアイコンは回数無制限。
 - `coins` / `earnedCoins` / `ownedGear` / `equipped` は Firebase と LocalStorage の両方に保存されます。特別アカウント（`syoumahirata`）は初期コイン **99,999**（`earnedCoins` も 99,999）。
 
+## 🎰 ガチャ（ショップ）
+
+ショップの一番上に **🎰 ガチャ**（🎨 アイコン / 🏷️ 称号 / ⚔️ 装備）があります。**料金は `coins`（新規登録プレゼントなどの配布コインを含む所持コイン）から引く**ので、🎮「プレイ獲得コイン専用」のアイコン・称号もガチャなら配布コインで狙えます（`earnedCoins` は減りません）。
+
+| ガチャ | 1回 | 5連 | 収録 |
+|---|---|---|---|
+| 🎨 アイコン | 500 | 2,250（250お得） | 有料アイコン11種（大森元貴 金12,000 / 10,000、藤澤・若井 7,500、大森 赤6,000・緑4,000、クラウン500、サイバー猫350、スター300、音符200、炎150） |
+| 🏷️ 称号 | 400 | 1,800（200お得） | 称号26種（好きな曲は 金10,000・赤4,000・緑2,000、生粋のミセスファン 金10,000・赤5,000・緑3,000、オリジナル20種1,000） |
+| ⚔️ 装備 | 300 | 1,350（150お得） | 有料装備10種（伝説の鍵盤3,000、ドラゴンアーマー1,500、レインボー1,200、星のお守り1,200、招き猫700、チェインメイル600、ゲーミング500、パーカー200、メカニカル150、鈴150） |
+
+**確率（提供割合）** — 価格が高いアイテムほど当たりにくい重み付き抽選。合計100%で、ショップのガチャ欄「提供割合を見る」からいつでも一覧を確認できます。
+
+| ガチャ | SSR | SR | R | N |
+|---|---|---|---|---|
+| 🎨 アイコン | 2.0%（12,000・10,000） | 10.5%（4,000〜7,500） | 32.0%（300〜500） | 55.5%（150・200） |
+| 🏷️ 称号 | 2.0%（10,000×2） | 5.5%（4,000・5,000） | 6.5%（2,000・3,000） | 86.0%（1,000×20・各4.3%） |
+| ⚔️ 装備 | 2.0%（3,000） | 14.0%（1,200〜1,500） | 29.0%（500〜700） | 55.0%（150・200） |
+
+- 個別の確率はアイコン＝金0.8% / 10,000 1.2% / 7,500 2.0% / 6,000 2.5% / 4,000 4.0% / 500 8.0% / 350 10.0% / 300 14.0% / 200 20.0% / 150 35.5%、称号＝10,000 各1.0% / 5,000 2.5% / 4,000 3.0% / 3,000 3.0% / 2,000 3.5% / 1,000 各4.3%、装備＝3,000 2.0% / 1,500 4.0% / 1,200 各5.0% / 700 9.0% / 600・500 各10.0% / 200 15.0% / 150 16→19・21%。
+- **当選処理**: 未所持のアイコン・称号は即解放して `ownedIcons` / `ownedTitles` に追加（Firebase・LocalStorage に同期）。「好きな曲は〇〇」が当たったときは結果画面で曲名を設定できます。
+- **重複（所持済み）** は残念賞として **1回料金の35%（アイコン175 / 称号140）** を `coins` に還元（`earnedCoins` には数えません）。
+- **装備**は当たるたびに `ownedGear` に入り、その装備の残り使用回数 `gearUses` が **+5回**（重複でも積み上がる）。
+- 抽選は `js/gacha.js`、コインの増減と保存は `js/store.js` の `Store.rollGacha()` が1回のトランザクションで行います（演出は `js/ui.js`）。
+
 ## 🎨 アイコン（アバター）
 
 ショップ画面の **「🎨 アイコン」** でコイン購入・装備切替ができます。購入するとそのまま装備され、ヘッダー・フレンドランキング（自分とフレンド）・対戦画面（自分と相手）に表示されます。
@@ -227,6 +252,15 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 - **「好きな曲は〇〇」（3色）と「生粋のミセスファン」（3色）は🎮「プレイ獲得コイン専用（配布コイン不可）」**。新規登録プレゼントのコインだけでは買えず、プレイで稼いだ `earnedCoins` が価格以上必要です。
 
 `ownedTitles` / `equippedTitle` / `favoriteSong` / `titleUpdatedAt` を Firebase と LocalStorage に保存して同期します。
+
+## ✅ 公式認証バッジ（青いチェック）
+
+特別アカウント **`syoumahirata`** の名前のすぐ横に、X（Twitter）やInstagramのような **青い公式認証バッジ** を表示します。
+
+- 図形は外部画像ではなく、このゲーム用に作ったオリジナルのインラインSVG（青 `#1d9bf0` のギザギザの円＋白いチェック）。`js/ui.js` の `UI.verifiedBadge()` で描画します。
+- 表示場所: ヘッダーの自分の名前、ホームのヒーロー、フレンドランキング（自分とフレンド）、校内ランキング、対戦画面の自分と相手のHPバー上の名前。
+- 従来の **👑 デベロッパ** バッジもそのまま残り、認証バッジと並んで表示されます（対戦相手側は `hello` メッセージの `dev` を受けて表示）。
+- 判定はユーザー名 `syoumahirata` だけ（大文字小文字不問、`Store.isFounder()`）。スクールランキングの行は `/schools/.../members` の `user` から同じ判定で付けます。
 
 
 ## ✏️ じぶんで指定（カスタムお題）

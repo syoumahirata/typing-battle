@@ -1133,6 +1133,85 @@
 
   function gearStats() { return Gear.stats(data.profile.equipped); }
 
+  /* ---------------- ガチャ ---------------- */
+  /**
+   * ガチャを回す。料金は coins（配布コインを含む所持コイン）から引く。
+   * ・未所持のアイコン／称号 → その場で解放（ownedIcons / ownedTitles）
+   * ・所持済み（重複） → 1回料金の35%を coins に還元（earnedCoins には足さない）
+   * ・装備 → owned に入れ、残り使用回数（gearUses）に +5回
+   * 抽選は js/gacha.js、保存はここでまとめて1回だけ行う。
+   */
+  function rollGacha(typeId, count) {
+    if (!data || !data.profile) return { ok: false, error: 'ログインしてください' };
+    var def = global.Gacha ? global.Gacha.find(typeId) : null;
+    if (!def) return { ok: false, error: 'ガチャが見つかりません' };
+
+    var p = data.profile;
+    var n = count === 5 ? 5 : 1;
+    var cost = n === 5 ? def.multi : def.unit;
+    if ((p.coins || 0) < cost) {
+      return { ok: false, error: 'コインが足りません（あと ' + (cost - Math.round(p.coins || 0)).toLocaleString() + ' 🪙）' };
+    }
+
+    var draws = global.Gacha.draw(def, n);
+
+    // 引く前に状態をそろえる（古いデータでも落ちないように）
+    if (!Array.isArray(p.ownedIcons) || !p.ownedIcons.length) p.ownedIcons = defaultIcons();
+    if (!Array.isArray(p.ownedTitles)) p.ownedTitles = [];
+    if (!Array.isArray(p.owned)) p.owned = defaultOwned();
+    if (!p.gearUses || typeof p.gearUses !== 'object') p.gearUses = {};
+
+    p.coins = Math.round((p.coins || 0) - cost);
+
+    var refundPer = def.refund;
+    var results = [];
+    var gotGear = false;
+
+    draws.forEach(function (e) {
+      var row = {
+        kind: e.kind, id: e.id, rarity: e.rarity, name: e.name,
+        price: e.price, isNew: false, refund: 0, uses: 0, left: 0
+      };
+
+      if (e.kind === 'icon') {
+        if (p.ownedIcons.indexOf(e.id) < 0) { p.ownedIcons.push(e.id); row.isNew = true; }
+        else row.refund = refundPer;
+
+      } else if (e.kind === 'title') {
+        if (p.ownedTitles.indexOf(e.id) < 0) { p.ownedTitles.push(e.id); row.isNew = true; }
+        else row.refund = refundPer;
+
+      } else {
+        // 装備は重複しても「残り使用回数 +5回」で価値が続く
+        if (p.owned.indexOf(e.id) < 0) { p.owned.push(e.id); row.isNew = true; }
+        var left = typeof p.gearUses[e.id] === 'number' ? p.gearUses[e.id] : 0;
+        p.gearUses[e.id] = left + Gear.USES_PER_BUY;
+        row.uses = Gear.USES_PER_BUY;
+        row.left = p.gearUses[e.id];
+        gotGear = true;
+      }
+
+      results.push(row);
+    });
+
+    var refundTotal = 0;
+    results.forEach(function (r) { refundTotal += r.refund || 0; });
+    if (refundTotal) p.coins = Math.round((p.coins || 0) + refundTotal);  // 還元は coins だけ（プレイ獲得コインには数えない）
+    if (gotGear) p.gearUsesAt = Date.now();
+
+    save(); pushCloud(900);
+
+    return {
+      ok: true,
+      type: def.id,
+      count: n,
+      cost: cost,
+      refund: refundTotal,
+      results: results,
+      coins: p.coins
+    };
+  }
+
   /* ---------------- カスタムお題 ---------------- */
   function setCustomGenre(theme, words) {
     if (!data) return { ok: false };
@@ -1391,6 +1470,7 @@
     gearStats: gearStats,
     gearUses: gearUses,
     useBattleGear: useBattleGear,
+    rollGacha: rollGacha,
     joinSchool: joinSchool,
     leaveSchool: leaveSchool,
     setCustomGenre: setCustomGenre,
