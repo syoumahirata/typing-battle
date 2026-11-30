@@ -339,6 +339,10 @@
       if (!c || !c.id) return;
       var existing = null;
       for (var i = 0; i < data.friends.length; i++) if (data.friends[i].id === c.id) existing = data.friends[i];
+      // バッジは「blue / gold / none」のときだけ上書き。空値（旧データ）で金バッジを消さない
+      var cb = String(c.verifiedBadge || '');
+      var eb = (existing && existing.verifiedBadge) || '';
+      var vBadge = (cb === 'blue' || cb === 'gold' || cb === 'none') ? cb : eb;
       var entry = {
         id: c.id,
         user: c.user || (existing && existing.user) || '',
@@ -347,7 +351,7 @@
         level: c.level || levelInfo(c.xp || 0).level,
         wpm: Math.round(c.wpm || 0),
         isDev: !!c.isDev,
-        verifiedBadge: String(c.verifiedBadge !== undefined ? (c.verifiedBadge || '') : ((existing && existing.verifiedBadge) || '')),
+        verifiedBadge: vBadge,
         icon: Icon.find(c.icon) ? c.icon : ((existing && existing.icon) || Icon.DEFAULT),
         title: Title.find(c.title) ? c.title : ((existing && existing.title) || ''),
         titleSong: String(c.titleSong || (existing && existing.titleSong) || '').slice(0, 24),
@@ -969,7 +973,7 @@
         f.wpm = Math.round(c.bestWpm || 0);
         f.isDev = !!c.isDev;
         // 公式認証バッジをフレンドにも反映（未設定のままにすると青にフォールバックする）
-        if (c.verifiedBadge !== undefined) f.verifiedBadge = String(c.verifiedBadge || '');
+        if (typeof c.verifiedBadge === 'string') f.verifiedBadge = c.verifiedBadge;
         f.icon = Icon.find(c.equippedIcon) ? c.equippedIcon
           : (Icon.find(c.equipped && c.equipped.icon) ? c.equipped.icon : Icon.DEFAULT);
         if (c.equippedTitle !== undefined) {
