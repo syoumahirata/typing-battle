@@ -141,7 +141,7 @@
       if ($('result-sub')) {
         $('result-sub').textContent = battle
           ? (payload.opponent && payload.opponent.name ? payload.opponent.name + ' との対戦' : '') + (payload.sudden ? '（サドンデス）' : '')
-          : '60秒トレーニング';
+          : (payload.duration || 60) + '秒トレーニング';
       }
       if ($('result-xp')) $('result-xp').textContent = '+' + payload.xp.toLocaleString();
       if ($('r-score')) $('r-score').textContent = payload.score.toLocaleString();
@@ -166,6 +166,9 @@
       var num = $('cd-num');
       var text = $('cd-text');
       if (!box) { done(); return; }
+      if (this._cdActive) return;
+      this._cdActive = true;
+      var self = this;
       box.hidden = false;
       var n = 3;
       function step() {
@@ -185,7 +188,7 @@
           num.style.animation = '';
           if (text) text.textContent = 'START';
           Sfx.play('go');
-          setTimeout(function () { box.hidden = true; done(); }, 520);
+          setTimeout(function () { box.hidden = true; self._cdActive = false; done(); }, 520);
         }
       }
       step();

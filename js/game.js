@@ -111,7 +111,8 @@
   function setStats() {
     var wpm = G.elapsed > 0.2 ? (G.keys / 5) / (G.elapsed / 60) : 0;
     var acc = (G.keys + G.miss) > 0 ? (G.keys / (G.keys + G.miss)) * 100 : 100;
-    if ($('stat-time')) $('stat-time').textContent = G.elapsed.toFixed(1);
+    var shown = G.mode === 'solo' ? Math.max(0, G.duration - G.elapsed) : G.elapsed;
+    if ($('stat-time')) $('stat-time').textContent = shown.toFixed(1);
     if ($('stat-combo')) $('stat-combo').textContent = G.combo;
     if ($('stat-wpm')) $('stat-wpm').textContent = Math.round(wpm);
     if ($('stat-acc')) $('stat-acc').textContent = Math.round(acc);
@@ -398,6 +399,7 @@
       miss: G.miss,
       words: G.words,
       elapsed: elapsed,
+      duration: G.duration,
       xp: xp,
       opponent: G.opponent,
       sudden: G.sudden
@@ -425,4 +427,11 @@
     get lastResult() { return G.lastResult; },
     _state: G
   };
+
+  // フック（結果通知など）を内部状態に確実に届ける
+  Object.defineProperty(global.Game, 'hooks', {
+    configurable: true,
+    get: function () { return G.hooks; },
+    set: function (v) { G.hooks = v || {}; }
+  });
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -24,6 +24,7 @@
   --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace;
 }
 *{box-sizing:border-box}
+[hidden]{display:none!important}
 html,body{height:100%}
 html{-webkit-text-size-adjust:100%}
 body{
@@ -252,7 +253,7 @@ main{width:min(1060px,100% - 32px);margin:0 auto;flex:1;padding-bottom:40px}
 .stat b{font-family:var(--mono);font-size:18px;font-weight:700;letter-spacing:-.02em}
 .stat small{font-size:10px;color:var(--ink-mute)}
 .typing-stage{
-  position:relative;min-height:280px;display:flex;flex-direction:column;justify-content:center;gap:26px;
+  position:relative;min-height:clamp(260px,36vh,400px);display:flex;flex-direction:column;justify-content:center;gap:26px;
   padding:38px 28px;border-radius:26px;
   background:linear-gradient(170deg,rgba(255,255,255,.07),rgba(255,255,255,.015));
   border:1px solid var(--line);box-shadow:var(--shadow);overflow:hidden;
