@@ -420,15 +420,14 @@
             (afford ? '' : ' disabled') + '>🪙 ' + t.price.toLocaleString() + '</button>';
         }
 
-        var priceNote = has
-          ? '<span class="th-price">' + (t.price ? '所持済み・🪙 ' + t.price.toLocaleString() : '標準・無料') + '</span>'
-          : '<span class="th-price">🪙 ' + t.price.toLocaleString() + '</span>';
+        var priceNote = has && t.price
+          ? '<span class="th-price">所持済み</span>'
+          : '';
 
         html += '<div class="theme-item' + (on ? ' is-on' : '') + '">' +
           Theme.swatchHTML(t.id) +
           '<span class="th-main">' +
-            '<span class="th-name">' + t.emoji + ' ' + esc(t.name) +
-              (on ? '<span class="th-now">着せ替え中</span>' : '') + '</span>' +
+            '<span class="th-name">' + t.emoji + ' ' + esc(t.name) + '</span>' +
             '<span class="th-desc">' + esc(t.desc) + '</span>' +
             priceNote +
           '</span>' +
