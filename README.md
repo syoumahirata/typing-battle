@@ -6,7 +6,7 @@
 
 ![TYPE BATTLE](preview.png)
 
-スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png) / [ショップ](screenshots/shop.png) / [ガチャ](screenshots/gacha.png) / [プレゼントボックス](screenshots/presents.png) / [ミッション](screenshots/missions.png) / [アイコン](screenshots/icons.png) / [対戦のアイコン](screenshots/icons-battle.png) / [装備の破損](screenshots/gear-durability.png) / [校内ランキング](screenshots/school.png) / [学校コード未登録のエラー](screenshots/school-error.png) / [称号](screenshots/titles.png) / [じぶんで指定](screenshots/custom-theme.png) / [新規登録ボーナス](screenshots/welcome-modal.png) / [新規登録ボーナスとショップ](screenshots/welcome-coins.png) / [限定称号（プレイ獲得コイン専用）](screenshots/welcome-coins-titles.png) / [アカウント削除](screenshots/account-delete.png)
+スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png) / [ショップ](screenshots/shop.png) / [ガチャ](screenshots/gacha.png) / [公式認証・開発者バッジ](screenshots/badges.png) / [プレゼントボックス](screenshots/presents.png) / [ミッション](screenshots/missions.png) / [アイコン](screenshots/icons.png) / [対戦のアイコン](screenshots/icons-battle.png) / [装備の破損](screenshots/gear-durability.png) / [校内ランキング](screenshots/school.png) / [学校コード未登録のエラー](screenshots/school-error.png) / [称号](screenshots/titles.png) / [じぶんで指定](screenshots/custom-theme.png) / [新規登録ボーナス](screenshots/welcome-modal.png) / [新規登録ボーナスとショップ](screenshots/welcome-coins.png) / [限定称号（プレイ獲得コイン専用）](screenshots/welcome-coins-titles.png) / [アカウント削除](screenshots/account-delete.png)
 
 ---
 
@@ -295,6 +295,8 @@ X（Twitter）やInstagramのような **公式認証バッジ** を、名前の
 - **🛠️ 開発者バッジ**: `syoumahirata`（`isDev: true`）だけに、認証バッジの隣に「🛠️ 開発者」バッジを表示します（ヘッダー・ホーム・ランキング・校内ランキング・対戦の双方）。
 - 判定はユーザー名 `syoumahirata` だけ（大文字小文字不問、`Store.isFounder()`）。校内ランキングの行は `/schools/.../members` の `verifiedBadge` を使います。
 - 付与・変更は公式アカウントの「⚖️ ユーザー管理」から行えます（下記）。
+
+![公式認証バッジと開発者バッジ](screenshots/badges.png)
 
 ## ⚖️ ユーザー管理（公式アカウント専用）
 
