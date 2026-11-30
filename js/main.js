@@ -494,35 +494,55 @@
 
   /* ================= ranking / friends ================= */
   function bindRanking() {
-    var form = $('add-friend-form');
-    if (!form) return;
+    bindFriendForm('add-friend-form', 'friend-input', 'add-friend-msg');
+    bindFriendForm('home-add-form', 'home-friend-input', 'home-add-msg');
 
+    var copyHome = $('btn-home-copy-code');
+    if (copyHome) {
+      copyHome.addEventListener('click', function () {
+        UI.copy(Store.profile.id, 'フレンドコードをコピーしました');
+      });
+    }
+  }
+
+  function bindFriendForm(formId, inputId, msgId) {
+    var form = $(formId);
+    if (!form) return;
     form.addEventListener('submit', function (e) {
       e.preventDefault();
-      var raw = $('friend-input').value;
-      var msg = $('add-friend-msg');
-      var card = Store.decodeCard(raw);
-
-      if (!card) {
-        if (msg) msg.textContent = 'コードの形式が違います。スコアカード全体か、8文字のフレンドコードを入れてください。';
-        return;
-      }
-
-      if (card.xp === null || card.xp === undefined) {
-        if (msg) msg.textContent = 'オンラインで取得しています…（相手がアプリを開いている必要があります）';
-        Net.fetchCard(card.id, 7000).then(function (c) {
-          applyFriend(c, msg);
-        }).catch(function (err) {
-          if (msg) msg.textContent = (err && err.message ? err.message : '取得できませんでした') +
-            '。「スコアカードをコピー」の文字列を貼り付ける方法も使えます。';
-        });
-      } else {
-        applyFriend(card, msg);
-      }
+      var input = $(inputId);
+      handleAddFriend(input ? input.value : '', $(msgId), inputId);
     });
   }
 
-  function applyFriend(card, msg) {
+  function handleAddFriend(raw, msg, inputId) {
+    var s = String(raw || '').trim();
+    if (!s) return;
+
+    var card = Store.decodeCard(s);
+
+    if (!card) {
+      // 同じブラウザ内のアカウントをユーザー名で探す
+      var local = Store.userCardFor(s);
+      if (local) { applyFriend(local, msg, inputId); return; }
+      if (msg) msg.textContent = '読み取れませんでした。フレンドコード（8文字）・スコアカード・同じ端末のユーザー名のいずれかを入れてください。';
+      return;
+    }
+
+    if (card.xp === null || card.xp === undefined) {
+      if (msg) msg.textContent = 'オンラインで取得しています…（相手がアプリを開いている必要があります）';
+      Net.fetchCard(card.id, 7000).then(function (c) {
+        applyFriend(c, msg, inputId);
+      }).catch(function (err) {
+        if (msg) msg.textContent = (err && err.message ? err.message : '取得できませんでした') +
+          '。「スコアカードをコピー」の文字列を貼り付ける方法も使えます。';
+      });
+    } else {
+      applyFriend(card, msg, inputId);
+    }
+  }
+
+  function applyFriend(card, msg, inputId) {
     var r = Store.addFriend({
       id: card.id,
       name: card.name || ('フレンド' + String(card.id).slice(0, 3)),
@@ -530,9 +550,10 @@
       wpm: card.wpm,
       source: 'card'
     });
-    if (msg) msg.textContent = r.ok ? (r.updated ? 'フレンド情報を更新しました' : 'フレンドに追加しました') : r.reason;
+    if (msg) msg.textContent = r.ok ? (r.updated ? 'フレンド情報を更新しました' : 'フレンドに追加しました ✓') : r.reason;
     if (r.ok) {
-      $('friend-input').value = '';
+      var input = inputId ? $(inputId) : null;
+      if (input) input.value = '';
       UI.renderRanking();
       Sfx.play('join');
     }

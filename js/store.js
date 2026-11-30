@@ -350,6 +350,17 @@
     return (acc.users[key] && acc.users[key].u) || key;
   }
 
+  /** 同じブラウザ内の別アカウントをユーザー名で引く */
+  function userCardFor(username) {
+    var key = String(username || '').trim().toLowerCase();
+    if (!key) return null;
+    var acc = loadAccounts();
+    if (!acc.users[key]) return null;
+    var d = readJSON(userKey(key));
+    if (!d || !d.profile) return null;
+    return { id: d.profile.id, name: d.profile.name, xp: d.profile.xp, wpm: d.profile.bestWpm || 0 };
+  }
+
   function recordRun(stats) {
     var p = data.profile;
     p.plays += 1;
@@ -464,6 +475,7 @@
     addXp: addXp,
     setName: setName,
     accountName: accountName,
+    userCardFor: userCardFor,
     recordRun: recordRun,
     selfCard: selfCard,
     addFriend: addFriend,

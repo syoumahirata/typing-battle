@@ -118,6 +118,27 @@
         </div>
         <div class="chips" id="genre-chips"></div>
       </div>
+
+      <div class="panel friend-panel">
+        <div class="panel-head">
+          <h2>👥 フレンドを追加</h2>
+          <span class="muted small">ユーザー名 / フレンドコード / スコアカードで追加できます</span>
+        </div>
+        <div class="friend-add-row">
+          <div class="my-code-mini">
+            <div>
+              <span class="sb-label">あなたのフレンドコード</span>
+              <strong id="home-code">--------</strong>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="btn-home-copy-code">コピー</button>
+          </div>
+          <form id="home-add-form" class="add-form" autocomplete="off">
+            <input id="home-friend-input" class="friend-input" placeholder="ユーザー名 か フレンドコード（8文字）" aria-label="フレンドコードまたはユーザー名">
+            <button class="btn btn-primary" type="submit">追加</button>
+          </form>
+        </div>
+        <p class="muted tiny" id="home-add-msg"></p>
+      </div>
     </section>
 
     <!-- ================= BATTLE CONNECT ================= -->

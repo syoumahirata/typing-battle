@@ -196,6 +196,11 @@ main{width:min(1060px,100% - 32px);margin:0 auto;flex:1;padding-bottom:40px}
 .tip{font-size:11.5px;color:var(--ink-mute);line-height:1.8;border-left:2px solid rgba(124,92,255,.5);padding-left:12px}
 .tip b{color:var(--ink-dim);margin-right:6px}
 
+.friend-add-row{display:grid;grid-template-columns:minmax(200px,260px) 1fr;gap:12px;align-items:center}
+.my-code-mini{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;border-radius:12px;background:rgba(0,0,0,.24);border:1px dashed var(--line-2)}
+.my-code-mini strong{font-family:var(--mono);font-size:14px;letter-spacing:.14em}
+.friend-add-row .add-form{margin:0}
+
 /* ---------- buttons ---------- */
 .btn{
   display:inline-flex;align-items:center;justify-content:center;gap:8px;
@@ -511,6 +516,7 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
   .connect-grid{grid-template-columns:1fr}
   .home-foot{grid-template-columns:1fr}
   .howto{grid-template-columns:1fr}
+  .friend-add-row{grid-template-columns:1fr}
 }
 @media (max-width:620px){
   main,.topbar{width:calc(100% - 24px)}

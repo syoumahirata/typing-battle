@@ -47,6 +47,7 @@
       if ($('me-user')) $('me-user').textContent = '@' + acc;
       if ($('me-lv')) $('me-lv').textContent = 'Lv.' + lv.level;
       if ($('me-xp')) $('me-xp').textContent = p.xp.toLocaleString() + ' XP';
+      if ($('home-code')) $('home-code').textContent = p.id;
       if ($('me-avatar')) $('me-avatar').textContent = (p.name || 'ゲ').charAt(0);
 
       var meChip = $('btn-me');
