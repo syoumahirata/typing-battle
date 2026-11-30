@@ -239,6 +239,9 @@
       if ($('rank-founder')) $('rank-founder').hidden = !Store.isFounder(Store.currentUser);
       if ($('rank-lvbar')) $('rank-lvbar').style.width = Math.round(lv.ratio * 100) + '%';
       if ($('my-friend-code')) $('my-friend-code').textContent = p.id;
+      if ($('rank-school-name')) {
+        $('rank-school-name').textContent = Store.schoolName() ? '🏫 ' + Store.schoolName() : '🏫 未所属';
+      }
 
       var rows = [{ me: true, id: p.id, name: p.name, xp: p.xp, level: lv.level, wpm: p.bestWpm, isDev: Store.isFounder(Store.currentUser), icon: Store.equippedIcon() }];
       Store.friends.forEach(function (f) {
@@ -277,6 +280,119 @@
       });
 
       if ($('rank-count')) $('rank-count').textContent = rows.length + '人';
+
+      if (this._rtab === 'school') this.loadSchoolTab();
+    },
+
+    /* ---------- 学校ランキング ---------- */
+    setRankTab: function (tab) {
+      if (['friends', 'school', 'league'].indexOf(tab) < 0) tab = 'friends';
+      this._rtab = tab;
+      var self = this;
+      ['friends', 'school', 'league'].forEach(function (t) {
+        var pane = $('rank-pane-' + t);
+        if (pane) pane.hidden = (t !== tab);
+        var b = document.querySelector('[data-rtab="' + t + '"]');
+        if (b) b.classList.toggle('is-on', t === tab);
+      });
+      if (tab === 'school') this.loadSchoolTab();
+      if (tab === 'league') this.loadLeagueTab();
+    },
+
+    loadSchoolTab: function () {
+      var joined = !!Store.schoolCode();
+      if ($('school-name-label')) {
+        $('school-name-label').textContent = joined ? '🏫 ' + Store.schoolName() : 'まだ学校に参加していません';
+      }
+      if ($('btn-school-change')) $('btn-school-change').hidden = !joined;
+      if ($('school-join-box')) $('school-join-box').hidden = joined && !this._schoolChanging;
+      if (!joined) { if ($('school-rank-list')) $('school-rank-list').innerHTML = ''; return; }
+
+      var host = $('school-rank-list');
+      if (host) host.innerHTML = '<p class="muted small">読み込み中…</p>';
+      Store.fetchSchoolMembers(Store.schoolCode()).then(function (rows) {
+        UI.renderSchoolRows(rows);
+      });
+    },
+
+    renderSchoolRows: function (rows) {
+      var host = $('school-rank-list');
+      if (!host) return;
+      if (!rows.length) {
+        host.innerHTML = '<p class="muted small">まだメンバーの記録がありません。対戦・練習でXPを稼ぐと反映されます。</p>';
+        return;
+      }
+      var meKey = String(Store.currentUser || '').toLowerCase();
+      host.innerHTML = '';
+      rows.forEach(function (r, i) {
+        var me = String(r.user || '').toLowerCase() === meKey;
+        var row = document.createElement('div');
+        row.className = 'rank-row' + (me ? ' is-me' : '');
+        var medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '';
+        row.innerHTML =
+          '<span class="rk-pos">' + medal + '</span>' +
+          '<span class="rk-avatar">' + Icon.html(r.icon || Icon.DEFAULT, r.name) + '</span>' +
+          '<span class="rk-main"><span class="rk-name">' + esc(r.name) +
+          (me ? ' <small style="color:var(--violet-2)">YOU</small>' : '') + '</span>' +
+          '<span class="rk-meta">Lv.' + r.level + ' · @' + esc(r.user) + '</span></span>' +
+          '<span class="rk-xp">' + Number(r.xp).toLocaleString() + ' XP</span>';
+        host.appendChild(row);
+      });
+    },
+
+    loadLeagueTab: function () {
+      var host = $('league-list');
+      if (host) host.innerHTML = '<p class="muted small">読み込み中…</p>';
+      Store.fetchSchoolLeague().then(function (rows) {
+        UI.renderLeagueRows(rows);
+      });
+    },
+
+    renderLeagueRows: function (rows) {
+      var host = $('league-list');
+      if (!host) return;
+      if (!rows.length) {
+        host.innerHTML = '<p class="muted small">まだ学校が登録されていません。校内ランキングで学校コードを入れて参加しよう。</p>';
+        return;
+      }
+      var mine = Store.schoolCode();
+      host.innerHTML = '';
+      rows.forEach(function (r, i) {
+        var row = document.createElement('div');
+        row.className = 'rank-row' + (r.code === mine ? ' is-me' : '');
+        var medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '';
+        row.innerHTML =
+          '<span class="rk-pos">' + medal + '</span>' +
+          '<span class="rk-avatar school-avatar">🏫</span>' +
+          '<span class="rk-main"><span class="rk-name">' + esc(r.name) +
+          (r.code === mine ? ' <small style="color:var(--violet-2)">MY SCHOOL</small>' : '') + '</span>' +
+          '<span class="rk-meta">コード: ' + esc(r.code) + ' · 参加 ' + r.members + '人</span></span>' +
+          '<span class="rk-xp">' + Number(r.xp).toLocaleString() + ' XP</span>';
+        host.appendChild(row);
+      });
+    },
+
+    doJoinSchool: function () {
+      var code = $('school-code-input') ? $('school-code-input').value : '';
+      var name = $('school-name-input') ? $('school-name-input').value : '';
+      var msg = $('school-join-msg');
+      if (msg) msg.textContent = '確認しています…';
+      Store.joinSchool(code, name).then(function (r) {
+        if (!r || !r.ok) {
+          if (msg) msg.textContent = (r && r.error) || '参加できませんでした';
+          return;
+        }
+        Sfx.play('join');
+        if (msg) msg.textContent = '🏫 ' + r.school.name + ' に参加しました';
+        UI._schoolChanging = false;
+        if ($('school-code-input')) $('school-code-input').value = '';
+        if ($('school-name-input')) $('school-name-input').value = '';
+        UI.renderHeader();
+        UI.renderRanking();
+        UI.setRankTab('school');
+      }).catch(function () {
+        if (msg) msg.textContent = '参加できませんでした（通信エラー）';
+      });
     },
 
     /* ---------- result ---------- */
@@ -568,6 +684,7 @@
                   '<label class="field" style="margin-top:10px"><span>ニックネーム（表示名）</span>' +
                   '<input id="profile-nick" maxlength="12" value="' + esc(p.name) + '"></label>' +
                   '<p class="muted small" style="margin-top:6px">Lv.' + lv.level + ' · ' + p.xp.toLocaleString() + ' XP · BEST ' + p.bestWpm + ' WPM</p>' +
+                  '<p class="muted small">🏫 ' + esc(Store.schoolName() || '未所属') + '</p>' +
                   '<p class="muted tiny">プレイ ' + p.plays + '回 · 勝ち ' + p.wins + ' / 負け ' + p.losses + '</p>' +
                   '<p class="muted tiny" style="margin-top:10px;font-family:var(--mono)">フレンドコード: ' + esc(p.id) + '</p>',
             actions: [
@@ -602,6 +719,29 @@
       if (nameInput) {
         nameInput.addEventListener('keydown', function (e) {
           if (e.key === 'Enter') { e.preventDefault(); saveName.click(); }
+        });
+      }
+
+      Array.prototype.forEach.call(document.querySelectorAll('[data-rtab]'), function (b) {
+        b.addEventListener('click', function () { UI.setRankTab(b.getAttribute('data-rtab')); });
+      });
+
+      var schoolJoin = $('btn-school-join');
+      if (schoolJoin) schoolJoin.addEventListener('click', function () { UI.doJoinSchool(); });
+
+      var schoolChange = $('btn-school-change');
+      if (schoolChange) {
+        schoolChange.addEventListener('click', function () {
+          UI._schoolChanging = true;
+          if ($('school-join-box')) $('school-join-box').hidden = false;
+          if ($('school-join-msg')) $('school-join-msg').textContent = '';
+        });
+      }
+
+      var schoolCodeInput = $('school-code-input');
+      if (schoolCodeInput) {
+        schoolCodeInput.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') { e.preventDefault(); UI.doJoinSchool(); }
         });
       }
 

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#12102a">
 <title>TYPE BATTLE｜リアルタイム対戦タイピング</title>
 <meta name="description" content="日本語ローマ字対応。ルームコードで友達とリアルタイム対戦、ひとりでポイント稼ぎ、フレンドランキング。">
-<link rel="stylesheet" href="css/style.css?v=8">
+<link rel="stylesheet" href="css/style.css?v=9">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%236c5cff'/%3E%3Ctext x='50' y='68' font-size='54' text-anchor='middle' fill='white' font-family='sans-serif'%3E⌨%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -308,6 +308,7 @@
               <span id="rank-lv">Lv.1</span>
               <span id="rank-xp">0 XP</span>
               <span id="rank-best">BEST 0 WPM</span>
+              <span id="rank-school-name">🏫 未所属</span>
               <span id="rank-founder" class="dev-badge" hidden><span>👑</span><span class="dev-text">デベロッパ</span></span>
             </div>
             <div class="lv-bar"><span id="rank-lvbar"></span></div>
@@ -329,16 +330,59 @@
         </div>
       </div>
 
-      <div class="panel">
-        <div class="panel-head">
-          <h2>ランキング</h2>
-          <div class="head-right">
-            <span class="cloud-status" id="cloud-status">☁ 確認中…</span>
-            <span class="muted small" id="rank-count">1人</span>
-            <button class="btn btn-ghost btn-sm" id="btn-rank-refresh">更新</button>
+      <div class="rank-tabs" id="rank-tabs">
+        <button class="rtab is-on" data-rtab="friends">👥 フレンド</button>
+        <button class="rtab" data-rtab="school">🏫 校内ランキング</button>
+        <button class="rtab" data-rtab="league">🏆 学校対抗戦</button>
+      </div>
+
+      <div class="rank-pane" id="rank-pane-friends">
+        <div class="panel">
+          <div class="panel-head">
+            <h2>ランキング</h2>
+            <div class="head-right">
+              <span class="cloud-status" id="cloud-status">☁ 確認中…</span>
+              <span class="muted small" id="rank-count">1人</span>
+              <button class="btn btn-ghost btn-sm" id="btn-rank-refresh">更新</button>
+            </div>
           </div>
+          <div class="rank-list" id="rank-list"></div>
         </div>
-        <div class="rank-list" id="rank-list"></div>
+      </div>
+
+      <div class="rank-pane" id="rank-pane-school" hidden>
+        <div class="panel">
+          <div class="panel-head">
+            <h2>🏫 校内ランキング</h2>
+            <div class="head-right">
+              <span class="muted small" id="school-name-label">まだ学校に参加していません</span>
+              <button class="btn btn-ghost btn-sm" id="btn-school-change" hidden>学校を変更</button>
+            </div>
+          </div>
+
+          <div class="school-join" id="school-join-box">
+            <p class="muted small" style="margin:0 0 8px">学校コードを入れて参加すると、同じ学校のメンバーとXPで勝負できます。<br>
+              プリセット: <code>shuto</code> = 岩国市立周東中学校</p>
+            <div class="school-join-row">
+              <input id="school-code-input" class="friend-input" placeholder="学校コード（例: shuto）" maxlength="20" aria-label="学校コード">
+              <input id="school-name-input" class="friend-input" placeholder="新しい学校名（既存コードなら不要）" maxlength="30" aria-label="学校名">
+              <button class="btn btn-primary" id="btn-school-join">参加する</button>
+            </div>
+            <p class="muted tiny" id="school-join-msg"></p>
+          </div>
+
+          <div class="rank-list" id="school-rank-list"></div>
+        </div>
+      </div>
+
+      <div class="rank-pane" id="rank-pane-league" hidden>
+        <div class="panel">
+          <div class="panel-head">
+            <h2>🏆 学校対抗戦</h2>
+            <span class="muted small">合計XPと参加人数で学校同士が勝負</span>
+          </div>
+          <div class="rank-list" id="league-list"></div>
+        </div>
       </div>
 
       <div class="panel">
@@ -382,16 +426,16 @@
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="vendor/jsQR.js"></script>
-<script src="js/romaji.js?v=8"></script>
-<script src="js/words.js?v=8"></script>
-<script src="js/gear.js?v=8"></script>
-<script src="js/icons.js?v=8"></script>
-<script src="js/sfx.js?v=8"></script>
-<script src="js/store.js?v=8"></script>
-<script src="js/auth.js?v=8"></script>
-<script src="js/net.js?v=8"></script>
-<script src="js/game.js?v=8"></script>
-<script src="js/ui.js?v=8"></script>
-<script src="js/main.js?v=8"></script>
+<script src="js/romaji.js?v=9"></script>
+<script src="js/words.js?v=9"></script>
+<script src="js/gear.js?v=9"></script>
+<script src="js/icons.js?v=9"></script>
+<script src="js/sfx.js?v=9"></script>
+<script src="js/store.js?v=9"></script>
+<script src="js/auth.js?v=9"></script>
+<script src="js/net.js?v=9"></script>
+<script src="js/game.js?v=9"></script>
+<script src="js/ui.js?v=9"></script>
+<script src="js/main.js?v=9"></script>
 </body>
 </html>

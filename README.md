@@ -82,6 +82,7 @@ typing-battle-game/          ← リポジトリのルート
 │  ├─ words.js           お題データ（ジャンル別）
 │  ├─ gear.js            装備カタログ（武器・防具・お守り）
 │  ├─ icons.js           アイコン（アバター）カタログ＝すべてオリジナルのインラインSVG
+│  └─ （store.js 内）    学校コード・校内ランキング・学校対抗戦
 │  ├─ sfx.js             Web Audio の効果音（外部ファイルなし・ミュート可）
 │  ├─ net.js             通信層（BroadcastChannel / PeerJS）
 │  ├─ game.js            タイピング本体・HP・ダメージ・タイマー
@@ -188,11 +189,25 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 - `ownedIcons` / `equippedIcon` / `iconUpdatedAt` を Firebase（`/users/{username}.json`）と LocalStorage の両方に保存し、端末間・ランキング・対戦で同期します。未所持のアイコンはクラウド側の値でも採用しません。
 - 新しいアイコンを足すときは `js/icons.js` の `ICONS` 配列に `{id, name, sub, price, svg}` を追加するだけです。
 
+## 🏫 学校コードと学校対抗戦
+
+ランキング画面は3つのタブに分かれています。
+
+| タブ | 内容 |
+|---|---|
+| 👥 フレンド | 従来のフレンドランキング（自分＋フレンドのXP） |
+| 🏫 校内ランキング | 同じ学校コードのメンバー全員のXPランキング |
+| 🏆 学校対抗戦 | 学校ごとの合計XP・参加人数で学校同士が勝負 |
+
+- 校内ランキングタブの「学校コード」に **`shuto`** と入れると **🏫 岩国市立周東中学校** に参加できます（大文字・小文字は区別しません）。
+- プリセット以外のコードも、すでに Firebase の `/schools/{code}` にあればその学校に参加できます。なければ「学校名」を入れて新しい学校を作れます。
+- `schoolCode` / `schoolName` はユーザーデータ（`/users/{username}.json` と LocalStorage）に保存し、メンバー登録は `/schools/{code}/members/{username}.json` に書きます（XPが変わると自動で更新）。学校を変えると前の学校のメンバーからは外れます。
+
 ## データの保存について（正直な補足）
 
 - **アカウント・スコア・フレンドは Firebase Realtime Database に保存**され、iPad・iPhone・友達のPCなど別の端末からも同じアカウントでログインできます。
   - エンドポイント: `https://typing-battle-35215-default-rtdb.firebaseio.com/users/{username}.json`（ユーザー名は小文字化）
-  - 保存項目: `username` / `nickname` / `passwordHash` / `xp` / `level` / `isDev` / `wins` / `plays` / `bestWpm` / `coins` / `ownedGear` / `equipped` / `gearUses` / `gearUsesAt` / `ownedIcons` / `equippedIcon` / `iconUpdatedAt` / `friends` / `updatedAt`
+  - 保存項目: `username` / `nickname` / `passwordHash` / `xp` / `level` / `isDev` / `wins` / `plays` / `bestWpm` / `coins` / `ownedGear` / `equipped` / `gearUses` / `gearUsesAt` / `ownedIcons` / `equippedIcon` / `iconUpdatedAt` / `schoolCode` / `schoolName` / `friends` / `updatedAt`
   - フレンド追加・スコア獲得・ニックネーム変更のたびに更新（1〜1.5秒のまとめ送り）。ランキングを開いたとき／「更新」ボタン／20秒ごとに自分とフレンドの最新値を取得します。
 - クラウドに繋がらないとき（オフライン・ルール未設定）は **LocalStorage に自動フォールバック**してそのまま遊べます。ランキング画面に ☁ の状態（クラウド同期中／オフライン）が出ます。
 - **パスワードは平文では保存しません**。ランダムソルト付き **PBKDF2-SHA256（12万回）** のハッシュのみを保存します（`crypto.subtle` が使えない環境では簡易SHA-256連鎖）。

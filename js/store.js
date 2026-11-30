@@ -15,6 +15,9 @@
   var MAX_LEVEL = 100;
   var FOUNDERS = ['syoumahirata'];
 
+  /* 学校コード（プリセット） */
+  var SCHOOL_PRESETS = { 'shuto': '岩国市立周東中学校' };
+
   var accounts = null;
   var data = null;
   var sessionName = null;
@@ -220,6 +223,8 @@
         equipped: { weapon: Gear.DEFAULTS.weapon, armor: Gear.DEFAULTS.armor, charm: Gear.DEFAULTS.charm },
         gearUses: {},
         gearUsesAt: 0,
+        schoolCode: '',
+        schoolName: '',
         ownedIcons: defaultIcons(),
         equippedIcon: Icon.DEFAULT,
         iconUpdatedAt: 0
@@ -334,6 +339,8 @@
       iconUpdatedAt: p.iconUpdatedAt || 0,
       gearUses: p.gearUses || {},
       gearUsesAt: p.gearUsesAt || 0,
+      schoolCode: p.schoolCode || '',
+      schoolName: p.schoolName || '',
       friends: friendsToMap(),
       updatedAt: Date.now()
     };
@@ -344,7 +351,10 @@
     if (!key || !data) return Promise.resolve(false);
     lastPushAt = Date.now();
     return cloudWrite('users/' + key, cloudPayload(key), 'PUT')
-      .then(function () { return true; })
+      .then(function () {
+        if (data.profile.schoolCode) pushSchoolMember();   // 校内ランキング側も更新
+        return true;
+      })
       .catch(function () { return false; });
   }
 
@@ -400,6 +410,8 @@
       }
     });
     if (typeof data.profile.gearUsesAt !== 'number') data.profile.gearUsesAt = 0;
+    if (typeof data.profile.schoolCode !== 'string') data.profile.schoolCode = '';
+    if (typeof data.profile.schoolName !== 'string') data.profile.schoolName = '';
 
     if (isFounder(acc.users[key].u)) {
       data.profile.founder = true;
@@ -591,6 +603,11 @@
         if (Icon.find(id) && p.ownedIcons.indexOf(id) < 0) { p.ownedIcons.push(id); changed = true; }
       });
     }
+    if (c.schoolCode && !p.schoolCode) {
+      p.schoolCode = String(c.schoolCode);
+      p.schoolName = String(c.schoolName || c.schoolCode);
+      changed = true;
+    }
     if (c.gearUses && typeof c.gearUses === 'object') {
       if (!p.gearUses || typeof p.gearUses !== 'object') p.gearUses = {};
       var usesCloudAt = Number(c.gearUsesAt) || 0;
@@ -627,6 +644,7 @@
     return cloudGet('users/' + key).then(function (c) {
       if (!c) { pushCloudNow(); return null; }
       mergeCloudSelf(c);
+      if (data.profile.schoolCode) pushSchoolMember();
       // ローカルの方が進んでいたら押し上げる
       if ((c.xp || 0) < data.profile.xp) pushCloudNow();
       if ((Number(c.iconUpdatedAt) || 0) < (Number(data.profile.iconUpdatedAt) || 0)) pushCloudNow();
@@ -802,6 +820,10 @@
       });
     }
     if (crec.equipped) local.profile.equipped = Object.assign({}, Gear.DEFAULTS, local.profile.equipped, crec.equipped);
+    if (crec.schoolCode) {
+      local.profile.schoolCode = String(crec.schoolCode);
+      local.profile.schoolName = String(crec.schoolName || crec.schoolCode);
+    }
     if (crec.gearUses && typeof crec.gearUses === 'object') {
       if (!local.profile.gearUses || typeof local.profile.gearUses !== 'object') local.profile.gearUses = {};
       if ((Number(crec.gearUsesAt) || 0) >= (Number(local.profile.gearUsesAt) || 0)) {
@@ -944,6 +966,116 @@
 
   function gearStats() { return Gear.stats(data.profile.equipped); }
 
+  /* ---------------- schools ---------------- */
+  function normSchoolCode(c) {
+    return String(c || '').trim().toLowerCase().replace(/[^a-z0-9_\-]/g, '').slice(0, 20);
+  }
+
+  function schoolCode() { return data && data.profile ? (data.profile.schoolCode || '') : ''; }
+  function schoolName() { return data && data.profile ? (data.profile.schoolName || '') : ''; }
+
+  function schoolMemberPayload(key) {
+    var p = data.profile;
+    return {
+      user: accountName() || key,
+      key: key,
+      name: p.name,
+      xp: p.xp,
+      level: levelInfo(p.xp).level,
+      icon: equippedIcon(),
+      updatedAt: Date.now()
+    };
+  }
+
+  function pushSchoolMember() {
+    if (!data || !data.profile) return Promise.resolve(false);
+    var code = schoolCode();
+    if (!code) return Promise.resolve(false);
+    var key = keyUser(accountName()) || sessionName || sessionUser();
+    if (!key) return Promise.resolve(false);
+    return cloudWrite('schools/' + code + '/members/' + key, schoolMemberPayload(key), 'PUT')
+      .then(function () { return true; })
+      .catch(function () { return false; });
+  }
+
+  function finishJoinSchool(code, name, prev) {
+    data.profile.schoolCode = code;
+    data.profile.schoolName = name;
+    save();
+    var key = keyUser(accountName()) || sessionName || sessionUser();
+    if (prev && prev !== code && key) {
+      cloudWrite('schools/' + prev + '/members/' + key, null, 'DELETE').catch(function () {});
+    }
+    if (key) pushSchoolMember();
+    pushCloud(600);
+    return { ok: true, school: { code: code, name: name } };
+  }
+
+  function joinSchool(rawCode, rawName) {
+    var code = normSchoolCode(rawCode);
+    if (code.length < 2) return Promise.resolve({ ok: false, error: '学校コードは2文字以上で入力してください' });
+    var preset = SCHOOL_PRESETS[code] || '';
+    var typedName = String(rawName || '').trim().slice(0, 30);
+    var prev = schoolCode();
+
+    return cloudGet('schools/' + code).then(function (rec) {
+      if (rec && rec.name) return finishJoinSchool(code, String(rec.name), prev);
+      var name = preset || typedName;
+      if (!name) {
+        return { ok: false, error: 'このコードの学校はまだありません。学校名を入れて作成してください', needName: true };
+      }
+      return cloudWrite('schools/' + code, {
+        code: code, name: name, created: Date.now(), members: {}
+      }, 'PUT').then(function () {
+        return finishJoinSchool(code, name, prev);
+      });
+    }).catch(function () {
+      if (preset) return finishJoinSchool(code, preset, prev);   // 雲不可でもプリセットはローカル参加
+      if (!typedName) return { ok: false, error: 'クラウドに接続できないため、新しい学校は作成できません', needName: true };
+      data.profile.schoolCode = code;
+      data.profile.schoolName = typedName;
+      save();
+      return { ok: true, school: { code: code, name: typedName }, local: true };
+    });
+  }
+
+  function fetchSchoolMembers(code) {
+    if (!code) return Promise.resolve([]);
+    return cloudGet('schools/' + code + '/members').then(function (map) {
+      if (!map || typeof map !== 'object') return [];
+      return Object.keys(map).map(function (k) {
+        var m = map[k] || {};
+        return {
+          id: k, user: m.user || k, name: m.name || m.user || k,
+          xp: Math.max(0, Math.round(m.xp || 0)),
+          level: m.level || levelInfo(m.xp || 0).level,
+          icon: Icon.find(m.icon) ? m.icon : Icon.DEFAULT,
+          updated: m.updatedAt || 0
+        };
+      }).sort(function (a, b) { return b.xp - a.xp; });
+    }).catch(function () { return []; });
+  }
+
+  function fetchSchoolLeague() {
+    return cloudGet('schools').then(function (map) {
+      if (!map || typeof map !== 'object') return [];
+      var rows = [];
+      Object.keys(map).forEach(function (code) {
+        var s = map[code] || {};
+        var members = s.members || {};
+        var keys = Object.keys(members);
+        var xp = 0;
+        keys.forEach(function (k) {
+          var m = members[k] || {};
+          xp += Math.max(0, Number(m.xp) || 0);
+        });
+        rows.push({ code: code, name: s.name || code, xp: Math.round(xp), members: keys.length });
+      });
+      rows.sort(function (a, b) { return b.xp - a.xp; });
+      return rows;
+    }).catch(function () { return []; });
+  }
+
   /* ---------------- icons ---------------- */
   function ownedIcons() {
     var arr = (data && data.profile && data.profile.ownedIcons) || [];
@@ -1020,6 +1152,12 @@
     gearStats: gearStats,
     gearUses: gearUses,
     useBattleGear: useBattleGear,
+    joinSchool: joinSchool,
+    schoolCode: schoolCode,
+    schoolName: schoolName,
+    fetchSchoolMembers: fetchSchoolMembers,
+    fetchSchoolLeague: fetchSchoolLeague,
+    schoolPresets: SCHOOL_PRESETS,
     ownedIcons: ownedIcons,
     ownsIcon: ownsIcon,
     equippedIcon: equippedIcon,
