@@ -1,33 +1,37 @@
 /* =========================================================
-   store.js — アカウント・プロフィール・XP・フレンド
-   ※ サーバーレス構成: アカウントはこのブラウザ内（LocalStorage）にのみ保存
-   ※ パスワードは Web Crypto（PBKDF2-SHA256 / ソルト付き）でハッシュ化して保存
-   データ層を差し替えやすいよう、読み書きはこのファイルに集約しています。
+   store.js — アカウント / プロフィール / XP / フレンド / QR
+   ・Firebase Realtime Database (REST) に同期
+   ・クラウドが使えない時は LocalStorage だけで動く（フォールバック）
+   ・パスワードは PBKDF2-SHA256（ソルト付き）のハッシュのみ保存
    ========================================================= */
 (function (global) {
   'use strict';
 
-  var ACC_KEY = 'typebattle.accounts.v2';
-  var SESSION_KEY = 'typebattle.session.v2';
+  var DB_URL = 'https://typing-battle-35215-default-rtdb.firebaseio.com';
+  var ACC_KEY = 'typebattle.accounts.v3';
+  var SESSION_KEY = 'typebattle.session.v3';
   var ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   var PBKDF2_ITER = 120000;
+  var MAX_LEVEL = 100;
+  var FOUNDERS = ['syoumahirata'];
 
   var accounts = null;
   var data = null;
   var sessionName = null;
+  var cloudState = 'unknown';   // 'online' | 'offline' | 'locked' | 'unknown'
+  var pushTimer = null;
+  var lastPushAt = 0;
 
   /* ---------------- helpers ---------------- */
   function readJSON(key) {
-    try {
-      var raw = global.localStorage.getItem(key);
-      return raw ? JSON.parse(raw) : null;
-    } catch (e) { return null; }
+    try { var raw = global.localStorage.getItem(key); return raw ? JSON.parse(raw) : null; }
+    catch (e) { return null; }
   }
   function writeJSON(key, obj) {
     try { global.localStorage.setItem(key, JSON.stringify(obj)); return true; }
     catch (e) { return false; }
   }
-  function userKey(u) { return 'typebattle.user.' + encodeURIComponent(u) + '.v2'; }
+  function userKey(u) { return 'typebattle.user.' + encodeURIComponent(u) + '.v3'; }
 
   function randomId(len) {
     var s = '';
@@ -48,11 +52,17 @@
     for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out;
   }
+  function randomSaltB64() {
+    var a = new Uint8Array(16);
+    if (global.crypto && global.crypto.getRandomValues) global.crypto.getRandomValues(a);
+    else for (var i = 0; i < 16; i++) a[i] = Math.floor(Math.random() * 256);
+    return bufToB64(a);
+  }
 
   /* 純JS SHA-256（crypto.subtle が使えない環境のフォールバック） */
   function sha256Hex(str) {
     function rightRotate(v, a) { return (v >>> a) | (v << (32 - a)); }
-    var K = [], H = [], i, j;
+    var K = [], i, j;
     var primes = [], n = 2;
     while (primes.length < 64) {
       var isP = true;
@@ -122,7 +132,6 @@
         })
         .then(function (bits) { return bufToB64(bits); });
     }
-    // フォールバック（同一オリジン/ローカルのみを想定）
     return new Promise(function (resolve) {
       var h = sha256Hex(salt + '|' + password);
       for (var i = 1; i < Math.min(iter, 20000); i++) h = sha256Hex(h + salt);
@@ -130,13 +139,52 @@
     });
   }
 
+  /* ---------------- cloud (Firebase RTDB REST) ---------------- */
+  function dbUrl(path) { return DB_URL + '/' + path + '.json'; }
+
+  function withTimeout(p, ms) {
+    return new Promise(function (resolve, reject) {
+      var t = setTimeout(function () { reject(new Error('timeout')); }, ms || 7000);
+      p.then(function (v) { clearTimeout(t); resolve(v); }, function (e) { clearTimeout(t); reject(e); });
+    });
+  }
+
+  function cloudGet(path, ms) {
+    return withTimeout(fetch(dbUrl(path), { cache: 'no-store' }), ms).then(function (r) {
+      if (r.status === 401 || r.status === 403) { cloudState = 'locked'; throw new Error('locked'); }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      cloudState = 'online';
+      return r.json();
+    }).catch(function (e) {
+      if (cloudState !== 'locked') cloudState = 'offline';
+      throw e;
+    });
+  }
+
+  function cloudWrite(path, body, method, ms) {
+    return withTimeout(fetch(dbUrl(path), {
+      method: method || 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body)
+    }), ms).then(function (r) {
+      if (r.status === 401 || r.status === 403) { cloudState = 'locked'; throw new Error('locked'); }
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      cloudState = 'online';
+      return r.json();
+    }).catch(function (e) {
+      if (cloudState !== 'locked') cloudState = 'offline';
+      throw e;
+    });
+  }
+
   /* ---------------- accounts ---------------- */
   function loadAccounts() {
     if (accounts) return accounts;
     accounts = readJSON(ACC_KEY);
-    if (!accounts || !accounts.users) accounts = { version: 2, users: {} };
+    if (!accounts || !accounts.users) accounts = { version: 3, users: {} };
     return accounts;
   }
+  function saveAccounts() { writeJSON(ACC_KEY, accounts); }
 
   function normUser(u) { return String(u || '').trim(); }
   function keyUser(u) { return normUser(u).toLowerCase(); }
@@ -151,151 +199,34 @@
     return null;
   }
 
+  function isFounder(name) {
+    return FOUNDERS.indexOf(String(name || '').trim().toLowerCase()) >= 0;
+  }
+
   function defaults(name) {
     return {
-      v: 2,
+      v: 3,
       profile: {
-        id: randomId(8),
-        name: name || '',
-        xp: 0,
-        bestWpm: 0,
-        bestScore: 0,
-        bestCombo: 0,
-        plays: 0,
-        wins: 0,
-        losses: 0,
-        keys: 0
+        id: randomId(8), name: name || '', xp: 0, bestWpm: 0, bestScore: 0, bestCombo: 0,
+        plays: 0, wins: 0, losses: 0, keys: 0, founder: false
       },
       friends: [],
       settings: { muted: false, genre: 'daily' }
     };
   }
 
-  function signMap(ok, extra) {
-    return Object.assign({ ok: ok }, extra || {});
+  function signMap(ok, extra) { return Object.assign({ ok: ok }, extra || {}); }
+
+  function hashString(rec) {
+    return rec.algo + '$' + rec.iter + '$' + rec.salt + '$' + rec.hash;
   }
-
-  function signup(username, password, password2, nickname) {
-    var err = validate(username, password, password2, true);
-    if (err) return Promise.resolve(signMap(false, { error: err }));
-
-    var nick = String(nickname || '').trim().slice(0, 12);
-
-    var acc = loadAccounts();
-    var key = keyUser(username);
-    if (acc.users[key]) return Promise.resolve(signMap(false, { error: 'このユーザー名はすでに使われています' }));
-
-    var salt = bufToB64(global.crypto && global.crypto.getRandomValues ? (function () {
-      var a = new Uint8Array(16); global.crypto.getRandomValues(a); return a;
-    })() : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
-    var algo = subtleOK() ? 'pbkdf2' : 'sha256';
-    var iter = algo === 'pbkdf2' ? PBKDF2_ITER : 20000;
-
-    return hashPassword(password, salt, algo, iter).then(function (hash) {
-      acc.users[key] = {
-        u: normUser(username),
-        nick: nick,
-        salt: salt,
-        hash: hash,
-        algo: algo,
-        iter: iter,
-        created: Date.now()
-      };
-      writeJSON(ACC_KEY, acc);
-
-      var fresh = defaults(nick || normUser(username));
-      if (isFounder(normUser(username))) {
-        fresh.profile.founder = true;
-        fresh.profile.xp = totalToReach(MAX_LEVEL);
-      }
-      writeJSON(userKey(key), fresh);
-      setSession(key);
-      data = fresh;
-      return signMap(true, { user: normUser(username) });
-    });
-  }
-
-  function login(username, password) {
-    var err = validate(username, password, password, false);
-    if (err) return Promise.resolve(signMap(false, { error: err }));
-
-    var acc = loadAccounts();
-    var key = keyUser(username);
-    var rec = acc.users[key];
-    if (!rec) return Promise.resolve(signMap(false, { error: 'このユーザー名のアカウントがありません。新規作成してください' }));
-
-    return hashPassword(password, rec.salt, rec.algo, rec.iter).then(function (hash) {
-      if (hash !== rec.hash) return signMap(false, { error: 'パスワードが違います' });
-      setSession(key);
-      open(key);
-      return signMap(true, { user: rec.u });
-    });
-  }
-
-  function setSession(key) {
-    sessionName = key;
-    try { global.localStorage.setItem(SESSION_KEY, key); } catch (e) {}
-  }
-
-  function sessionUser() {
-    try { return global.localStorage.getItem(SESSION_KEY) || null; } catch (e) { return null; }
-  }
-
-  function open(key) {
-    var acc = loadAccounts();
-    if (!acc.users[key]) return false;
-    sessionName = key;
-    data = readJSON(userKey(key));
-    if (!data || !data.profile) {
-      data = defaults(acc.users[key].u);
-      save();
-    }
-    if (!data.profile.id) data.profile.id = randomId(8);
-    if (!data.profile.name) data.profile.name = acc.users[key].nick || acc.users[key].u;
-    if (!Array.isArray(data.friends)) data.friends = [];
-    if (!data.settings) data.settings = { muted: false, genre: 'daily' };
-
-    // 特別アカウント: 既存データでも最低 Lv.100 に補正
-    if (isFounder(acc.users[key].u)) {
-      data.profile.founder = true;
-      var minXp = totalToReach(MAX_LEVEL);
-      if (data.profile.xp < minXp) data.profile.xp = minXp;
-    }
-
-    save();
-    return true;
-  }
-
-  function logout() {
-    try { global.localStorage.removeItem(SESSION_KEY); } catch (e) {}
-    sessionName = null;
-    data = null;
-  }
-
-  /* ---------------- data ---------------- */
-  function load() {
-    if (data) return data;
-    var key = sessionUser();
-    if (key && open(key)) return data;
-    data = defaults('');
-    return data;
-  }
-
-  function save() {
-    if (!data) return;
-    var key = sessionName || sessionUser();
-    if (!key) return;
-    writeJSON(userKey(key), data);
+  function parseHash(s) {
+    var p = String(s || '').split('$');
+    if (p.length < 4) return null;
+    return { algo: p[0], iter: parseInt(p[1], 10) || 1, salt: p[2], hash: p[3] };
   }
 
   /* ---------- level ---------- */
-  var MAX_LEVEL = 100;
-  var FOUNDERS = ['syoumahirata']; // 特別アカウント（ユーザー名のみで判定・パスワードは保持しない）
-
-  function isFounder(name) {
-    return FOUNDERS.indexOf(String(name || '').trim().toLowerCase()) >= 0;
-  }
-
   function xpToNext(level) { return 400 + 220 * (level - 1); }
   function totalToReach(level) {
     var sum = 0;
@@ -319,6 +250,141 @@
     };
   }
 
+  /* ---------- friends <-> cloud map ---------- */
+  function friendsToMap() {
+    var m = {};
+    (data ? data.friends : []).forEach(function (f) {
+      m[f.id] = {
+        id: f.id,
+        user: f.user || '',
+        name: f.name || '',
+        xp: f.xp || 0,
+        level: f.level || levelInfo(f.xp || 0).level,
+        wpm: f.wpm || 0,
+        isDev: !!f.isDev,
+        updated: f.updated || Date.now()
+      };
+    });
+    return m;
+  }
+
+  function mergeFriendsMap(map) {
+    if (!map || typeof map !== 'object') return 0;
+    var changed = 0;
+    Object.keys(map).forEach(function (k) {
+      var c = map[k];
+      if (!c || !c.id) return;
+      var existing = null;
+      for (var i = 0; i < data.friends.length; i++) if (data.friends[i].id === c.id) existing = data.friends[i];
+      var entry = {
+        id: c.id,
+        user: c.user || (existing && existing.user) || '',
+        name: c.name || (existing && existing.name) || 'フレンド',
+        xp: Math.max(0, Math.round(c.xp || 0)),
+        level: c.level || levelInfo(c.xp || 0).level,
+        wpm: Math.round(c.wpm || 0),
+        isDev: !!c.isDev,
+        updated: c.updated || Date.now(),
+        source: (existing && existing.source) || 'cloud'
+      };
+      if (existing) { Object.assign(existing, entry); changed++; }
+      else { data.friends.push(entry); changed++; }
+    });
+    return changed;
+  }
+
+  /* ---------- cloud payload ---------- */
+  function cloudPayload(key) {
+    var p = data.profile;
+    var rec = loadAccounts().users[key] || {};
+    var acc = accountName() || key;
+    return {
+      username: acc,
+      key: key,
+      id: p.id,
+      nickname: p.name,
+      passwordHash: rec.hash ? hashString(rec) : '',
+      xp: p.xp,
+      level: levelInfo(p.xp).level,
+      isDev: isFounder(key),
+      wins: p.wins,
+      plays: p.plays,
+      bestWpm: p.bestWpm,
+      friends: friendsToMap(),
+      updatedAt: Date.now()
+    };
+  }
+
+  function pushCloudNow() {
+    var key = sessionName || sessionUser();
+    if (!key || !data) return Promise.resolve(false);
+    lastPushAt = Date.now();
+    return cloudWrite('users/' + key, cloudPayload(key), 'PUT')
+      .then(function () { return true; })
+      .catch(function () { return false; });
+  }
+
+  function pushCloud(delay) {
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(function () { pushCloudNow(); }, delay || 1200);
+  }
+
+  /* ---------- session ---------- */
+  function setSession(key) {
+    sessionName = key;
+    try { global.localStorage.setItem(SESSION_KEY, key); } catch (e) {}
+  }
+  function sessionUser() {
+    try { return global.localStorage.getItem(SESSION_KEY) || null; } catch (e) { return null; }
+  }
+
+  function open(key) {
+    var acc = loadAccounts();
+    if (!acc.users[key]) return false;
+    sessionName = key;
+    data = readJSON(userKey(key));
+    if (!data || !data.profile) {
+      data = defaults(acc.users[key].u);
+      if (acc.users[key].id) data.profile.id = acc.users[key].id;
+      save();
+    }
+    if (!data.profile.id) data.profile.id = acc.users[key].id || randomId(8);
+    if (!data.profile.name) data.profile.name = acc.users[key].nick || acc.users[key].u;
+    if (!Array.isArray(data.friends)) data.friends = [];
+    if (!data.settings) data.settings = { muted: false, genre: 'daily' };
+
+    if (isFounder(acc.users[key].u)) {
+      data.profile.founder = true;
+      var minXp = totalToReach(MAX_LEVEL);
+      if (data.profile.xp < minXp) data.profile.xp = minXp;
+    }
+    save();
+
+    refreshSelf(key);   // クラウドから最新を取得（失敗しても無視）
+    return true;
+  }
+
+  function logout() {
+    try { global.localStorage.removeItem(SESSION_KEY); } catch (e) {}
+    sessionName = null;
+    data = null;
+  }
+
+  function load() {
+    if (data) return data;
+    var key = sessionUser();
+    if (key && open(key)) return data;
+    data = defaults('');
+    return data;
+  }
+
+  function save() {
+    if (!data) return;
+    var key = sessionName || sessionUser();
+    if (!key) return;
+    writeJSON(userKey(key), data);
+  }
+
   /* ---------- profile ---------- */
   function addXp(amount) {
     var p = data.profile;
@@ -326,6 +392,7 @@
     p.xp = Math.max(0, Math.round(p.xp + amount));
     var after = levelInfo(p.xp).level;
     save();
+    pushCloud(1500);
     return { gained: amount, levelBefore: before, levelAfter: after, leveled: after > before };
   }
 
@@ -334,31 +401,13 @@
     if (!n) n = data.profile.id.slice(0, 3);
     data.profile.name = n;
     save();
-    // アカウント側にもニックネームを保存（別端末ではないが、データ初期化時の復元用）
     var key = sessionName || sessionUser();
     if (key) {
       var acc = loadAccounts();
-      if (acc.users[key]) { acc.users[key].nick = n; writeJSON(ACC_KEY, acc); }
+      if (acc.users[key]) { acc.users[key].nick = n; saveAccounts(); }
     }
+    pushCloud(800);
     return n;
-  }
-
-  function accountName() {
-    var key = sessionName || sessionUser();
-    if (!key) return '';
-    var acc = loadAccounts();
-    return (acc.users[key] && acc.users[key].u) || key;
-  }
-
-  /** 同じブラウザ内の別アカウントをユーザー名で引く */
-  function userCardFor(username) {
-    var key = String(username || '').trim().toLowerCase();
-    if (!key) return null;
-    var acc = loadAccounts();
-    if (!acc.users[key]) return null;
-    var d = readJSON(userKey(key));
-    if (!d || !d.profile) return null;
-    return { id: d.profile.id, name: d.profile.name, xp: d.profile.xp, wpm: d.profile.bestWpm || 0 };
   }
 
   function recordRun(stats) {
@@ -371,12 +420,24 @@
     if (stats.result === 'win') p.wins += 1;
     if (stats.result === 'lose') p.losses += 1;
     save();
+    pushCloud(1500);
   }
 
-  /* ---------- friends ---------- */
+  function accountName() {
+    var key = sessionName || sessionUser();
+    if (!key) return '';
+    var acc = loadAccounts();
+    return (acc.users[key] && acc.users[key].u) || key;
+  }
+
+  /* ---------- cards ---------- */
   function selfCard() {
     var p = data.profile;
-    return { id: p.id, name: p.name, xp: p.xp, level: levelInfo(p.xp).level, wpm: p.bestWpm, updated: Date.now() };
+    return {
+      id: p.id, user: accountName(), name: p.name,
+      xp: p.xp, level: levelInfo(p.xp).level, wpm: p.bestWpm,
+      isDev: isFounder(sessionName || sessionUser()), updated: Date.now()
+    };
   }
 
   function addFriend(card) {
@@ -385,29 +446,32 @@
     var existing = null;
     for (var i = 0; i < data.friends.length; i++) {
       if (data.friends[i].id === card.id) existing = data.friends[i];
+      else if (card.user && data.friends[i].user && data.friends[i].user.toLowerCase() === String(card.user).toLowerCase()) existing = data.friends[i];
     }
     var entry = {
       id: card.id,
+      user: card.user || '',
       name: String(card.name || 'フレンド').slice(0, 12),
       xp: Math.max(0, Math.round(card.xp || 0)),
       level: card.level || levelInfo(card.xp || 0).level,
       wpm: Math.round(card.wpm || 0),
+      isDev: !!card.isDev,
       updated: card.updated || Date.now(),
       source: card.source || 'card'
     };
     if (existing) {
       Object.assign(existing, entry);
-      save();
+      save(); pushCloud(1200);
       return { ok: true, updated: true, friend: existing };
     }
     data.friends.push(entry);
-    save();
+    save(); pushCloud(1200);
     return { ok: true, updated: false, friend: entry };
   }
 
   function removeFriend(id) {
     data.friends = data.friends.filter(function (f) { return f.id !== id; });
-    save();
+    save(); pushCloud(1200);
   }
 
   function getFriend(id) {
@@ -417,21 +481,21 @@
 
   /* ---------- share code ---------- */
   function b64enc(str) {
-    var bytes = new TextEncoder().encode(str);
-    var bin = '';
+    var bytes = new TextEncoder().encode(str), bin = '';
     for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
     return btoa(bin);
   }
   function b64dec(s) {
-    var bin = atob(s);
-    var bytes = new Uint8Array(bin.length);
+    var bin = atob(s), bytes = new Uint8Array(bin.length);
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return new TextDecoder().decode(bytes);
   }
 
   function encodeCard(card) {
     try {
-      return 'TB1:' + b64enc(JSON.stringify({ i: card.id, n: card.name, x: card.xp, w: card.wpm }));
+      return 'TB1:' + b64enc(JSON.stringify({
+        i: card.id, n: card.name, x: card.xp, w: card.wpm, u: card.user || ''
+      }));
     } catch (e) { return ''; }
   }
 
@@ -442,7 +506,7 @@
     if (m) {
       try {
         var o = JSON.parse(b64dec(m[1]));
-        if (o && o.i) return { id: o.i, name: o.n || 'フレンド', xp: o.x || 0, wpm: o.w || 0 };
+        if (o && o.i) return { id: o.i, name: o.n || 'フレンド', xp: o.x || 0, wpm: o.w || 0, user: o.u || '' };
       } catch (e) { return null; }
     }
     var c = s.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -450,39 +514,283 @@
     return null;
   }
 
+  /* ---------------- cloud: refresh / add ---------------- */
+  function mergeCloudSelf(c) {
+    if (!c) return false;
+    var changed = false;
+    var p = data.profile;
+    if (typeof c.xp === 'number' && c.xp > p.xp) { p.xp = Math.round(c.xp); changed = true; }
+    if (typeof c.wins === 'number' && c.wins > p.wins) { p.wins = c.wins; changed = true; }
+    if (typeof c.plays === 'number' && c.plays > p.plays) { p.plays = c.plays; changed = true; }
+    if (typeof c.bestWpm === 'number' && c.bestWpm > p.bestWpm) { p.bestWpm = c.bestWpm; changed = true; }
+    if (c.nickname && (!p.name || p.name === accountName())) { p.name = String(c.nickname).slice(0, 12); changed = true; }
+    if (c.id && !p.id) { p.id = c.id; changed = true; }
+    if (c.friends) { if (mergeFriendsMap(c.friends)) changed = true; }
+    if (changed) save();
+    return changed;
+  }
+
+  function refreshSelf(key) {
+    return cloudGet('users/' + key).then(function (c) {
+      if (!c) { pushCloudNow(); return null; }
+      mergeCloudSelf(c);
+      // ローカルの方が進んでいたら押し上げる
+      if ((c.xp || 0) < data.profile.xp) pushCloudNow();
+      return c;
+    }).catch(function () { return null; });
+  }
+
+  function refreshFriend(f) {
+    if (f.user) {
+      return cloudGet('users/' + keyUser(f.user)).then(function (c) {
+        if (!c) return null;
+        f.name = String(c.nickname || f.name || 'フレンド').slice(0, 12);
+        f.xp = Math.max(0, Math.round(c.xp || 0));
+        f.level = c.level || levelInfo(f.xp).level;
+        f.wpm = Math.round(c.bestWpm || 0);
+        f.isDev = !!c.isDev;
+        f.updated = c.updatedAt || Date.now();
+        return c;
+      }).catch(function () { return null; });
+    }
+    return cloudGet('codes/' + f.id).then(function (user) {
+      if (!user) return null;
+      f.user = user;
+      return refreshFriend(f);
+    }).catch(function () { return null; });
+  }
+
+  function refreshRanking() {
+    var key = sessionName || sessionUser();
+    if (!key) return Promise.resolve(false);
+    var tasks = [refreshSelf(key)];
+    (data ? data.friends : []).forEach(function (f) {
+      tasks.push(refreshFriend(f));
+    });
+    return Promise.all(tasks).then(function () {
+      save();
+      return cloudState === 'online';
+    }).catch(function () { return false; });
+  }
+
+  function addFriendByName(username) {
+    var key = keyUser(username);
+    if (!key) return Promise.reject(new Error('ユーザー名を入れてください'));
+    return cloudGet('users/' + key).then(function (c) {
+      if (!c) throw new Error('「' + normUser(username) + '」というユーザーは見つかりませんでした');
+      return addFriend({
+        id: c.id || key,
+        user: c.username || normUser(username),
+        name: c.nickname || normUser(username),
+        xp: c.xp || 0,
+        level: c.level,
+        wpm: c.bestWpm || 0,
+        isDev: !!c.isDev,
+        source: 'cloud'
+      });
+    });
+  }
+
+  function addFriendByCode(code) {
+    var id = String(code || '').toUpperCase();
+    return cloudGet('codes/' + id).then(function (user) {
+      if (!user) throw new Error('このフレンドコードは見つかりませんでした');
+      return addFriendByName(user);
+    });
+  }
+
+  /* ---------------- signup / login ---------------- */
+  function signup(username, password, password2, nickname) {
+    var err = validate(username, password, password2, true);
+    if (err) return Promise.resolve(signMap(false, { error: err }));
+
+    var key = keyUser(username);
+    var nick = String(nickname || '').trim().slice(0, 12);
+    var acc = loadAccounts();
+
+    if (acc.users[key]) return Promise.resolve(signMap(false, { error: 'このユーザー名はすでに使われています' }));
+
+    var salt = randomSaltB64();
+    var algo = subtleOK() ? 'pbkdf2' : 'sha256';
+    var iter = algo === 'pbkdf2' ? PBKDF2_ITER : 20000;
+
+    return hashPassword(password, salt, algo, iter).then(function (hash) {
+      var id = randomId(8);
+      var rec = { u: normUser(username), nick: nick, salt: salt, hash: hash, algo: algo, iter: iter, created: Date.now(), id: id };
+      var fresh = defaults(nick || normUser(username));
+      fresh.profile.id = id;
+      if (isFounder(normUser(username))) {
+        fresh.profile.founder = true;
+        fresh.profile.xp = totalToReach(MAX_LEVEL);
+      }
+
+      function finish(cloudUsed) {
+        acc.users[key] = rec;
+        saveAccounts();
+        writeJSON(userKey(key), fresh);
+        setSession(key);
+        data = fresh;
+        return signMap(true, { user: normUser(username), cloud: !!cloudUsed });
+      }
+
+      return cloudGet('users/' + key).then(function (existing) {
+        if (existing) throw { code: 'duplicate' };
+        // クラウドへ保存
+        return cloudWrite('users/' + key, {
+          username: normUser(username),
+          key: key,
+          id: id,
+          nickname: fresh.profile.name,
+          passwordHash: hashString(rec),
+          xp: fresh.profile.xp,
+          level: levelInfo(fresh.profile.xp).level,
+          isDev: isFounder(normUser(username)),
+          wins: 0,
+          plays: 0,
+          bestWpm: 0,
+          friends: {},
+          updatedAt: Date.now()
+        }, 'PUT').then(function () {
+          return cloudWrite('codes/' + id, key, 'PUT').catch(function () {});
+        }).then(function () { return finish(true); });
+      }).catch(function (e) {
+        if (e && e.code === 'duplicate') return signMap(false, { error: 'このユーザー名はすでに使われています' });
+        return finish(false);   // クラウド不可 → ローカル登録
+      });
+    }).catch(function () {
+      return signMap(false, { error: '登録に失敗しました' });
+    });
+  }
+
+  function verifyCred(crec, password) {
+    var h = parseHash(crec.passwordHash);
+    if (!h) return Promise.resolve(false);
+    return hashPassword(password, h.salt, h.algo, h.iter).then(function (x) { return x === h.hash; });
+  }
+
+  function adoptCloud(key, crec) {
+    var acc = loadAccounts();
+    var h = parseHash(crec.passwordHash) || {};
+    var rec = acc.users[key] || {};
+    rec.u = crec.username || rec.u || key;
+    rec.nick = crec.nickname || rec.nick || '';
+    rec.salt = h.salt || rec.salt;
+    rec.hash = h.hash || rec.hash;
+    rec.algo = h.algo || rec.algo;
+    rec.iter = h.iter || rec.iter;
+    rec.id = crec.id || rec.id || randomId(8);
+    acc.users[key] = rec;
+    saveAccounts();
+
+    var local = readJSON(userKey(key)) || defaults(crec.nickname || rec.u);
+    local.profile.id = rec.id;
+    local.profile.name = String(crec.nickname || local.profile.name || rec.u).slice(0, 12);
+    local.profile.xp = Math.max(local.profile.xp || 0, Math.round(crec.xp || 0));
+    local.profile.wins = Math.max(local.profile.wins || 0, crec.wins || 0);
+    local.profile.plays = Math.max(local.profile.plays || 0, crec.plays || 0);
+    local.profile.bestWpm = Math.max(local.profile.bestWpm || 0, crec.bestWpm || 0);
+    if (!Array.isArray(local.friends)) local.friends = [];
+    if (!local.settings) local.settings = { muted: false, genre: 'daily' };
+    data = local;
+    if (crec.friends) mergeFriendsMap(crec.friends);
+    if (isFounder(rec.u)) {
+      data.profile.founder = true;
+      var minXp = totalToReach(MAX_LEVEL);
+      if (data.profile.xp < minXp) data.profile.xp = minXp;
+    }
+    sessionName = key;
+    save();
+  }
+
+  function localLogin(key, password) {
+    var acc = loadAccounts();
+    var rec = acc.users[key];
+    if (!rec) return Promise.resolve(signMap(false, { error: 'このユーザー名のアカウントがありません。新規作成してください' }));
+    return hashPassword(password, rec.salt, rec.algo, rec.iter).then(function (hash) {
+      if (hash !== rec.hash) return signMap(false, { error: 'パスワードが違います' });
+      setSession(key);
+      open(key);
+      pushCloudNow();
+      return signMap(true, { user: rec.u, cloud: false });
+    });
+  }
+
+  function login(username, password) {
+    var err = validate(username, password, password, false);
+    if (err) return Promise.resolve(signMap(false, { error: err }));
+
+    var key = keyUser(username);
+
+    return cloudGet('users/' + key).then(function (crec) {
+      if (!crec) return localLogin(key, password);
+      return verifyCred(crec, password).then(function (ok) {
+        if (!ok) return signMap(false, { error: 'パスワードが違います' });
+        adoptCloud(key, crec);
+        if ((crec.xp || 0) < data.profile.xp) pushCloudNow();
+        return signMap(true, { user: crec.username || normUser(username), cloud: true });
+      });
+    }).catch(function () {
+      return localLogin(key, password);   // クラウド不可 → ローカル照合
+    });
+  }
+
+  /* ---------------- exports ---------------- */
   global.Store = {
-    /* accounts */
     signup: signup,
     login: login,
     logout: logout,
     open: open,
     sessionUser: sessionUser,
     get currentUser() { return sessionName || sessionUser(); },
+    accountName: accountName,
     get accountsCount() { return Object.keys(loadAccounts().users).length; },
 
-    /* data */
     load: load,
     save: save,
     get data() { return data; },
     get profile() { return data ? data.profile : defaults('').profile; },
     get friends() { return data ? data.friends : []; },
     get settings() { return data ? data.settings : { muted: false, genre: 'daily' }; },
+
     levelInfo: levelInfo,
     xpToNext: xpToNext,
     totalToReach: totalToReach,
     MAX_LEVEL: MAX_LEVEL,
     isFounder: isFounder,
+
     addXp: addXp,
     setName: setName,
-    accountName: accountName,
-    userCardFor: userCardFor,
     recordRun: recordRun,
     selfCard: selfCard,
     addFriend: addFriend,
     removeFriend: removeFriend,
     getFriend: getFriend,
+    userCardFor: userCardFor,
+
     encodeCard: encodeCard,
     decodeCard: decodeCard,
-    randomId: randomId
+    randomId: randomId,
+
+    /* cloud */
+    get cloudStatus() { return cloudState; },
+    get cloudOnline() { return cloudState === 'online'; },
+    refreshRanking: refreshRanking,
+    addFriendByName: addFriendByName,
+    addFriendByCode: addFriendByCode,
+    pushCloud: pushCloudNow
   };
+
+  function userCardFor(username) {
+    var key = keyUser(username);
+    if (!key) return null;
+    var acc = loadAccounts();
+    if (!acc.users[key]) return null;
+    var d = readJSON(userKey(key));
+    if (!d || !d.profile) return null;
+    return {
+      id: d.profile.id, user: acc.users[key].u, name: d.profile.name,
+      xp: d.profile.xp, level: levelInfo(d.profile.xp).level,
+      wpm: d.profile.bestWpm || 0, isDev: isFounder(acc.users[key].u)
+    };
+  }
 })(typeof window !== 'undefined' ? window : globalThis);

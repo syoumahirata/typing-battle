@@ -133,6 +133,7 @@
             <div class="mc-actions">
               <button class="btn btn-ghost btn-sm" id="btn-home-copy-code">コピー</button>
               <button class="btn btn-primary btn-sm" id="btn-home-qr">QRで追加</button>
+              <button class="btn btn-ghost btn-sm" id="btn-home-scan">📷 QRスキャン</button>
             </div>
           </div>
           <form id="home-add-form" class="add-form" autocomplete="off">
@@ -299,6 +300,7 @@
             <button class="btn btn-ghost btn-sm" id="btn-copy-fc">コードをコピー</button>
             <button class="btn btn-primary btn-sm" id="btn-share-card">スコアカードをコピー</button>
             <button class="btn btn-ghost btn-sm" id="btn-rank-qr">QRで追加</button>
+            <button class="btn btn-ghost btn-sm" id="btn-rank-scan">📷 QRスキャン</button>
           </div>
         </div>
       </div>
@@ -306,7 +308,11 @@
       <div class="panel">
         <div class="panel-head">
           <h2>ランキング</h2>
-          <span class="muted small" id="rank-count">1人</span>
+          <div class="head-right">
+            <span class="cloud-status" id="cloud-status">☁ 確認中…</span>
+            <span class="muted small" id="rank-count">1人</span>
+            <button class="btn btn-ghost btn-sm" id="btn-rank-refresh">更新</button>
+          </div>
         </div>
         <div class="rank-list" id="rank-list"></div>
       </div>
@@ -351,6 +357,7 @@
 
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>
+<script src="vendor/jsQR.js"></script>
 <script src="js/romaji.js"></script>
 <script src="js/words.js"></script>
 <script src="js/sfx.js"></script>

@@ -511,6 +511,21 @@
       var b = $(id);
       if (b) b.addEventListener('click', showMyQR);
     });
+    ['btn-home-scan', 'btn-rank-scan'].forEach(function (id) {
+      var b = $(id);
+      if (b) b.addEventListener('click', scanQR);
+    });
+
+    var refresh = $('btn-rank-refresh');
+    if (refresh) {
+      refresh.addEventListener('click', function () {
+        UI.toast('クラウドから更新中…');
+        Store.refreshRanking().then(function () {
+          UI.renderRanking();
+          UI.toast(Store.cloudOnline ? '最新のランキングに更新しました' : 'クラウドに接続できません（この端末のデータを表示）');
+        });
+      });
+    }
   }
 
   function showMyQR() {
@@ -519,49 +534,27 @@
     UI.qrModal(url, Store.profile.id);
   }
 
+  function scanQR() {
+    UI.scanQR(function (text) {
+      var m = String(text).match(/[?&]addFriend=([^&]+)/);
+      var v = m ? decodeURIComponent(m[1]) : String(text).trim();
+      handleAddFriend(v, $('home-add-msg'), 'home-friend-input', true);
+    });
+  }
+
   /* URLの ?addFriend=... で自動追加 */
   function handleAddFriendParam() {
     var v = '';
     try { v = new URLSearchParams(location.search).get('addFriend') || ''; } catch (e) { return; }
     if (!v) return;
 
-    function clean() {
-      try {
-        var u = new URL(location.href);
-        u.searchParams.delete('addFriend');
-        history.replaceState({}, '', u.pathname + (u.search || '') + u.hash);
-      } catch (e) {}
-    }
-    function report(txt) { UI.toast(txt); clean(); }
+    try {
+      var u = new URL(location.href);
+      u.searchParams.delete('addFriend');
+      history.replaceState({}, '', u.pathname + (u.search || '') + u.hash);
+    } catch (e) {}
 
-    var card = Store.decodeCard(v);
-
-    if (!card) {
-      var local = Store.userCardFor(v);
-      if (local) {
-        var lr = Store.addFriend(local);
-        UI.renderRanking();
-        report(lr.ok ? (lr.updated ? 'フレンド情報を更新しました' : 'フレンドに追加しました ✓') : lr.reason);
-        return;
-      }
-      report('フレンド情報を読み取れませんでした');
-      return;
-    }
-
-    if (card.xp === null || card.xp === undefined) {
-      Net.fetchCard(card.id, 7000).then(function (c) {
-        var r = Store.addFriend(c);
-        UI.renderRanking();
-        report(r.ok ? 'フレンドに追加しました ✓' : r.reason);
-      }).catch(function () {
-        report('相手が見つかりませんでした（アプリを開いている必要があります）');
-      });
-      return;
-    }
-
-    var r2 = Store.addFriend(card);
-    UI.renderRanking();
-    report(r2.ok ? (r2.updated ? 'フレンド情報を更新しました ✓' : 'フレンドに追加しました ✓') : r2.reason);
+    handleAddFriend(v, null, null, true);
   }
 
   function bindFriendForm(formId, inputId, msgId) {
@@ -574,50 +567,61 @@
     });
   }
 
-  function handleAddFriend(raw, msg, inputId) {
+  function handleAddFriend(raw, msg, inputId, quiet) {
     var s = String(raw || '').trim();
     if (!s) return;
 
-    var card = Store.decodeCard(s);
-
-    if (!card) {
-      // 同じブラウザ内のアカウントをユーザー名で探す
-      var local = Store.userCardFor(s);
-      if (local) { applyFriend(local, msg, inputId); return; }
-      if (msg) msg.textContent = '読み取れませんでした。フレンドコード（8文字）・スコアカード・同じ端末のユーザー名のいずれかを入れてください。';
-      return;
+    function say(txt) {
+      if (msg) msg.textContent = txt;
+      if (quiet) UI.toast(txt);
     }
-
-    if (card.xp === null || card.xp === undefined) {
-      if (msg) msg.textContent = 'オンラインで取得しています…（相手がアプリを開いている必要があります）';
-      Net.fetchCard(card.id, 7000).then(function (c) {
-        applyFriend(c, msg, inputId);
-      }).catch(function (err) {
-        if (msg) msg.textContent = (err && err.message ? err.message : '取得できませんでした') +
-          '。「スコアカードをコピー」の文字列を貼り付ける方法も使えます。';
-      });
-    } else {
-      applyFriend(card, msg, inputId);
-    }
-  }
-
-  function applyFriend(card, msg, inputId) {
-    var r = Store.addFriend({
-      id: card.id,
-      name: card.name || ('フレンド' + String(card.id).slice(0, 3)),
-      xp: card.xp,
-      wpm: card.wpm,
-      source: 'card'
-    });
-    if (msg) msg.textContent = r.ok ? (r.updated ? 'フレンド情報を更新しました' : 'フレンドに追加しました ✓') : r.reason;
-    if (r.ok) {
+    function done(r) {
+      if (!r) return;
+      if (!r.ok) { say(r.reason || '追加できませんでした'); return; }
       var input = inputId ? $(inputId) : null;
       if (input) input.value = '';
       UI.renderRanking();
       Sfx.play('join');
+      say(r.updated ? 'フレンド情報を更新しました ✓' : 'フレンドに追加しました ✓');
     }
-  }
 
+    var card = Store.decodeCard(s);
+
+    /* 8文字のフレンドコード */
+    if (card && (card.xp === null || card.xp === undefined)) {
+      say('フレンドコードを検索しています…');
+      Store.addFriendByCode(card.id).then(function (r) {
+        done(r);
+      }).catch(function () {
+        Net.fetchCard(card.id, 7000).then(function (c) {
+          done(Store.addFriend(c));
+        }).catch(function (err) {
+          say((err && err.message ? err.message : 'コードが見つかりませんでした') +
+            '。「スコアカードをコピー」の文字列かユーザー名でも追加できます。');
+        });
+      });
+      return;
+    }
+
+    /* スコアカード(TB1:...) */
+    if (card) {
+      done(Store.addFriend(card));
+      if (card.user) {
+        Store.refreshRanking().then(function () { UI.renderRanking(); });
+      }
+      return;
+    }
+
+    /* ユーザー名（クラウド → この端末） */
+    say('ユーザー名を検索しています…');
+    Store.addFriendByName(s).then(function (r) {
+      done(r);
+    }).catch(function (err) {
+      var local = Store.userCardFor(s);
+      if (local) { done(Store.addFriend(local)); return; }
+      say((err && err.message) ? err.message : 'そのユーザーは見つかりませんでした');
+    });
+  }
   /* ================= go ================= */
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', boot);

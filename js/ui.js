@@ -35,6 +35,18 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (name === 'ranking') this.renderRanking();
       if (name === 'home') this.renderHeader();
+
+      if (name === 'ranking') {
+        Store.refreshRanking().then(function () { UI.renderRanking(); });
+        if (this._poll) clearInterval(this._poll);
+        this._poll = setInterval(function () {
+          if (UI.screen !== 'ranking') { clearInterval(UI._poll); UI._poll = null; return; }
+          Store.refreshRanking().then(function () { UI.renderRanking(); });
+        }, 20000);
+      } else if (this._poll) {
+        clearInterval(this._poll);
+        this._poll = null;
+      }
     },
     get screen() { return current; },
 
@@ -101,6 +113,7 @@
     renderRanking: function () {
       var p = Store.profile;
       var lv = Store.levelInfo(p.xp);
+      this.updateCloudStatus();
 
       if ($('my-name-input')) $('my-name-input').value = p.name;
       if ($('rank-user')) $('rank-user').textContent = '@' + (Store.accountName() || Store.currentUser || '');
@@ -112,9 +125,9 @@
       if ($('rank-lvbar')) $('rank-lvbar').style.width = Math.round(lv.ratio * 100) + '%';
       if ($('my-friend-code')) $('my-friend-code').textContent = p.id;
 
-      var rows = [{ me: true, id: p.id, name: p.name, xp: p.xp, level: lv.level, wpm: p.bestWpm }];
+      var rows = [{ me: true, id: p.id, name: p.name, xp: p.xp, level: lv.level, wpm: p.bestWpm, isDev: Store.isFounder(Store.currentUser) }];
       Store.friends.forEach(function (f) {
-        rows.push({ me: false, id: f.id, name: f.name, xp: f.xp, level: f.level || Store.levelInfo(f.xp).level, wpm: f.wpm || 0, updated: f.updated });
+        rows.push({ me: false, id: f.id, user: f.user, name: f.name, xp: f.xp, level: f.level || Store.levelInfo(f.xp).level, wpm: f.wpm || 0, isDev: !!f.isDev, updated: f.updated });
       });
       rows.sort(function (a, b) { return b.xp - a.xp; });
 
@@ -130,9 +143,9 @@
           '<span class="rk-avatar">' + esc((r.name || '？').charAt(0)) + '</span>' +
           '<span class="rk-main"><span class="rk-name">' + esc(r.name) +
           (r.me ? ' <small style="color:var(--violet-2)">YOU</small>' : '') +
-          (r.me && Store.isFounder(Store.currentUser) ? ' <span class="dev-badge"><span>👑</span><span class="dev-text">デベロッパ</span></span>' : '') +
+          (r.isDev ? ' <span class="dev-badge"><span>👑</span><span class="dev-text">デベロッパ</span></span>' : '') +
           '</span>' +
-          '<span class="rk-meta">Lv.' + r.level + ' · ' + (r.me ? '@' + esc(Store.accountName() || r.id) : esc(r.id)) + (r.wpm ? ' · BEST ' + r.wpm + ' WPM' : '') + '</span></span>' +
+          '<span class="rk-meta">Lv.' + r.level + ' · ' + (r.me ? '@' + esc(Store.accountName() || r.id) : (r.user ? '@' + esc(r.user) : esc(r.id))) + (r.wpm ? ' · BEST ' + r.wpm + ' WPM' : '') + '</span></span>' +
           '<span class="rk-xp">' + Number(r.xp).toLocaleString() + ' XP</span>';
         if (!r.me) {
           var del = document.createElement('button');
@@ -218,6 +231,99 @@
     },
 
     /* ---------- QR ---------- */
+  scanQR: function (onResult) {
+    var html = '<p class="muted small">友達の「QRで追加」のコードをカメラで読み取ります。</p>' +
+      '<div class="scan-wrap"><video id="qr-video" playsinline muted></video><span class="scan-frame"></span></div>' +
+      '<p class="muted tiny" id="scan-status">カメラを起動しています…</p>';
+
+    var stream = null, raf = null, stopped = false;
+    var canvas = document.createElement('canvas');
+    var ctx = canvas.getContext('2d', { willReadFrequently: true });
+
+    function stop() {
+      stopped = true;
+      if (raf) { cancelAnimationFrame(raf); raf = null; }
+      if (stream) {
+        try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+        stream = null;
+      }
+      var v = $('qr-video');
+      if (v) { try { v.pause(); v.srcObject = null; } catch (e) {} }
+    }
+
+    this.modal({
+      title: '📷 QRコードをスキャン',
+      html: html,
+      actions: [{ label: 'とじる', cls: 'btn-primary', onClick: stop }]
+    });
+
+    var status = $('scan-status');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (status) status.textContent = 'このブラウザはカメラに対応していません（httpsで開いてください）';
+      return;
+    }
+    if (typeof global.jsQR !== 'function') {
+      if (status) status.textContent = 'QRデコーダを読み込めませんでした';
+      return;
+    }
+
+    navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false }).then(function (s) {
+      if (stopped) { try { s.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} return; }
+      stream = s;
+      var v = $('qr-video');
+      if (!v) return;
+      v.srcObject = s;
+      v.muted = true;
+      v.play().catch(function () {});
+      if (status) status.textContent = 'QRコードを枠内に合わせてください';
+      tick();
+    }).catch(function (err) {
+      if (status) {
+        status.textContent = 'カメラを開けませんでした（' + ((err && err.name) || 'エラー') +
+          '）。端末の設定でSafariのカメラを許可してください。';
+      }
+    });
+
+    function tick() {
+      if (stopped) return;
+      var v = $('qr-video');
+      if (v && v.readyState >= 2 && v.videoWidth) {
+        var w = v.videoWidth, h = v.videoHeight;
+        var scale = Math.min(1, 520 / Math.max(w, h));
+        canvas.width = Math.round(w * scale);
+        canvas.height = Math.round(h * scale);
+        try {
+          ctx.drawImage(v, 0, 0, canvas.width, canvas.height);
+          var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+          var code = global.jsQR(img.data, img.width, img.height, { inversionAttempts: 'dontInvert' });
+          if (code && code.data) {
+            stop();
+            UI.closeModal();
+            Sfx.play('join');
+            onResult(code.data);
+            return;
+          }
+        } catch (e) {}
+      }
+      raf = requestAnimationFrame(tick);
+    }
+  },
+
+  updateCloudStatus: function () {
+    var el = $('cloud-status');
+    if (!el) return;
+    var s = Store.cloudStatus;
+    var map = {
+      online: ['☁ クラウド同期中', 'on'],
+      locked: ['☁ クラウド未設定（この端末に保存）', 'off'],
+      offline: ['☁ オフライン（この端末に保存）', 'off'],
+      unknown: ['☁ 確認中…', '']
+    };
+    var v = map[s] || map.unknown;
+    el.textContent = v[0];
+    el.className = 'cloud-status ' + v[1];
+  },
+
   qrModal: function (url, code) {
     var ok = typeof global.qrcode === 'function';
     var html = '<p class="muted small">友達にこのQRコードを読み取ってもらうと、フレンド追加画面が開きます。</p>' +
