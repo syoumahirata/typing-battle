@@ -6,6 +6,8 @@
 
 ![TYPE BATTLE](preview.png)
 
+スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png)
+
 ---
 
 ## あそびかた
@@ -60,8 +62,10 @@
 
 ## ファイル構成
 
+> このリポジトリはゲーム本体がルート直下にあります（`index.html` がトップページ）。以下はワークスペース上のフォルダ名で表記しています。
+
 ```
-typing-battle-game/
+typing-battle-game/          ← リポジトリのルート
 ├─ index.html            画面（ログイン / ホーム / 対戦 / プレイ / 結果 / ランキング）
 ├─ css/style.css         デザイン・レスポンシブ・アニメーション
 ├─ js/
@@ -109,21 +113,21 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 
 ### Vercel
 1. https://vercel.com/new でこのリポジトリを Import
-2. Framework Preset: **Other**、Build Command 空欄、Output Directory: `typing-battle-game`
+2. Framework Preset: **Other**、Build Command 空欄、Output Directory: **空欄（ルート）**
 3. Deploy → `https://<project>.vercel.app`
 
 ### Cloudflare Pages
 1. Cloudflare ダッシュボード → Workers & Pages → Create → Pages → Connect to Git
-2. リポジトリを選択、Build command 空欄、Build output directory: `typing-battle-game`
+2. リポジトリを選択、Build command 空欄、Build output directory: **/（ルート）**
 3. Save and Deploy
 
 ### Render（静的サイト）
 1. https://render.com → New → Static Site → リポジトリを接続
-2. Publish directory: `typing-battle-game`、Build command 空欄
+2. Publish directory: **.（ルート）**、Build command 空欄
 
 ### Netlify Drop（アカウント不要で最速）
 1. https://app.netlify.com/drop を開く
-2. `typing-battle-game` フォルダをドラッグ＆ドロップ
+2. このフォルダ（index.html がある階層）をドラッグ＆ドロップ
 
 > どのホスティングでもHTTPS配信なら、ログインのハッシュ化（Web Crypto）とクリップボードが確実に動きます。
 
