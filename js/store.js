@@ -343,6 +343,7 @@
       xp: p.xp,
       level: levelInfo(p.xp).level,
       isDev: isFounder(key),
+      founderLv72: !!p.founderLv72,
       wins: p.wins,
       plays: p.plays,
       bestWpm: p.bestWpm,
@@ -694,7 +695,15 @@
     if (!c) return false;
     var changed = false;
     var p = data.profile;
-    if (typeof c.xp === 'number' && c.xp > p.xp) { p.xp = Math.round(c.xp); changed = true; }
+    if (typeof c.xp === 'number' && c.xp > p.xp) {
+      // 公式アカウント：旧クライアントが押し上げた Lv.100 相当のXPは採用しない（Lv.72 相当に戻す）
+      if (p.founder && p.founderLv72 && !c.founderLv72 && c.xp >= totalToReach(MAX_LEVEL)) {
+        p.xp = founderXp();
+      } else {
+        p.xp = Math.round(c.xp);
+      }
+      changed = true;
+    }
     if (typeof c.wins === 'number' && c.wins > p.wins) { p.wins = c.wins; changed = true; }
     if (typeof c.plays === 'number' && c.plays > p.plays) { p.plays = c.plays; changed = true; }
     if (typeof c.bestWpm === 'number' && c.bestWpm > p.bestWpm) { p.bestWpm = c.bestWpm; changed = true; }
@@ -782,6 +791,8 @@
       if (data.profile.schoolCode) pushSchoolMember();
       // ローカルの方が進んでいたら押し上げる
       if ((c.xp || 0) < data.profile.xp) pushCloudNow();
+      // 公式アカウント：クラウドが旧Lv.100のまま（founderLv72 未設定）なら正しい値を書き戻す
+      if (data.profile.founder && data.profile.founderLv72 && c.founderLv72 !== true) pushCloudNow();
       if ((Number(c.iconUpdatedAt) || 0) < (Number(data.profile.iconUpdatedAt) || 0)) pushCloudNow();
       return c;
     }).catch(function () { return null; });
