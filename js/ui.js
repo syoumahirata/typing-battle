@@ -78,6 +78,10 @@
         els[i].classList.toggle('is-active', els[i].id === 'screen-' + name);
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
+      // チーム対戦ロビーから離れるときは参加状態を片付ける（試合中は除く）
+      if (name !== 'battle' && name !== 'play' && global.Team && Team.room && !Team.started) {
+        Team.leave(true);
+      }
       if (name === 'ranking') this.renderRanking();
       if (name === 'shop') this.renderShop();
       if (name === 'home') { this.renderHeader(); this.refreshBadges(); }
@@ -1365,16 +1369,21 @@
 
     /* ---------- result ---------- */
     showResult: function (payload, afterLevel) {
-      var battle = payload.mode === 'battle';
-      var title = battle
-        ? (payload.result === 'win' ? 'WIN！' : payload.result === 'lose' ? 'LOSE…' : 'DRAW')
-        : 'TIME UP！';
-      if ($('result-kicker')) $('result-kicker').textContent = battle ? 'BATTLE RESULT' : 'TRAINING RESULT';
+      var team = payload.mode === 'team';
+      var battle = payload.mode === 'battle' || team;
+      var title = team
+        ? (payload.result === 'win' ? 'TEAM WIN！' : payload.result === 'lose' ? 'TEAM LOSE…' : 'TEAM DRAW')
+        : battle
+          ? (payload.result === 'win' ? 'WIN！' : payload.result === 'lose' ? 'LOSE…' : 'DRAW')
+          : 'TIME UP！';
+      if ($('result-kicker')) $('result-kicker').textContent = team ? 'TEAM BATTLE RESULT' : battle ? 'BATTLE RESULT' : 'TRAINING RESULT';
       if ($('result-title')) $('result-title').textContent = title;
       if ($('result-sub')) {
-        $('result-sub').textContent = battle
-          ? (payload.opponent && payload.opponent.name ? payload.opponent.name + ' との対戦' : '') + (payload.sudden ? '（サドンデス）' : '')
-          : (payload.duration || 60) + '秒トレーニング';
+        $('result-sub').textContent = team
+          ? ((payload.teamSummary && payload.teamSummary.mode ? String(payload.teamSummary.mode).replace('v', ' vs ') : 'チーム') + ' チーム戦・' + (payload.duration || 90) + '秒')
+          : battle
+            ? (payload.opponent && payload.opponent.name ? payload.opponent.name + ' との対戦' : '') + (payload.sudden ? '（サドンデス）' : '')
+            : (payload.duration || 60) + '秒トレーニング';
       }
       if ($('result-xp')) $('result-xp').textContent = '+' + payload.xp.toLocaleString();
       if ($('result-coins')) $('result-coins').textContent = '+' + (payload.coins || 0).toLocaleString();

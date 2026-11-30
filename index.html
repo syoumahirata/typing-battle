@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#12102a">
 <title>TYPE BATTLE｜リアルタイム対戦タイピング</title>
 <meta name="description" content="日本語ローマ字対応。ルームコードで友達とリアルタイム対戦、ひとりでポイント稼ぎ、フレンドランキング。">
-<link rel="stylesheet" href="css/style.css?v=40">
+<link rel="stylesheet" href="css/style.css?v=41">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%236c5cff'/%3E%3Ctext x='50' y='68' font-size='54' text-anchor='middle' fill='white' font-family='sans-serif'%3E⌨%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -175,6 +175,65 @@
         <p class="muted small" id="battle-me">あなた: ゲスト</p>
       </div>
 
+      <div class="battle-modes" id="battle-modes" role="tablist" aria-label="対戦モード">
+        <button class="bmode is-on" type="button" data-battle-mode="1v1">1vs1</button>
+        <button class="bmode" type="button" data-battle-mode="2v2">2vs2</button>
+        <button class="bmode" type="button" data-battle-mode="3v3">3vs3</button>
+      </div>
+
+      <!-- ============ 🤝 チーム対戦（2vs2 / 3vs3） ============ -->
+      <div class="panel team-lobby" id="team-lobby" hidden>
+        <div class="panel-head">
+          <h2>🤝 チーム対戦ロビー</h2>
+          <span class="muted tiny" id="tl-mode-label">2vs2（最大4人）</span>
+        </div>
+
+        <div id="tl-setup">
+          <p class="muted small" id="tl-desc">2vs2 は 赤/青 各2人まで（最大4人）。ホストが開始すると全員同時にスタートします。</p>
+          <div class="tl-setup-grid">
+            <div class="tl-box">
+              <h3><span class="badge badge-a">HOST</span> チームルームをつくる</h3>
+              <p class="muted tiny">上の 2vs2 / 3vs3 を選んでから作成してください。</p>
+              <button class="btn btn-primary btn-lg" id="tl-create" type="button">チームルームをつくる</button>
+            </div>
+            <div class="tl-box">
+              <h3><span class="badge badge-b">GUEST</span> チームルームに入る</h3>
+              <p class="muted tiny">ホストから聞いた5文字のコードを入力。</p>
+              <input id="tl-code" class="code-input" inputmode="latin" maxlength="5" placeholder="ABCDE" aria-label="チームルームコード">
+              <button class="btn btn-primary btn-lg" id="tl-join" type="button">入室する</button>
+            </div>
+          </div>
+        </div>
+
+        <div id="tl-room" hidden>
+          <div class="room-code-box">
+            <span class="rc-label">ルームコード</span>
+            <strong id="tl-room-code">-----</strong>
+            <button class="btn btn-ghost btn-sm" id="tl-copy" type="button">コピー</button>
+            <span class="tl-now" id="tl-now-mode">2vs2・待機中</span>
+          </div>
+
+          <div class="tl-teams">
+            <div class="tl-team a" id="tl-a">
+              <div class="tl-team-head"><span class="tl-dot"></span> 赤チーム（TEAM A）<span class="tl-count" id="tl-a-count">0/2</span></div>
+              <div class="tl-members" id="tl-a-members"></div>
+              <button class="btn btn-sm btn-ghost" id="tl-join-a" type="button">赤に入る</button>
+            </div>
+            <div class="tl-team b" id="tl-b">
+              <div class="tl-team-head"><span class="tl-dot"></span> 青チーム（TEAM B）<span class="tl-count" id="tl-b-count">0/2</span></div>
+              <div class="tl-members" id="tl-b-members"></div>
+              <button class="btn btn-sm btn-ghost" id="tl-join-b" type="button">青に入る</button>
+            </div>
+          </div>
+
+          <div class="tl-actions">
+            <button class="btn btn-ghost" id="tl-leave" type="button">退出する</button>
+            <button class="btn btn-primary" id="tl-start" type="button" disabled>⚔️ バトル開始（ホスト）</button>
+          </div>
+          <p class="muted tiny" id="tl-msg"></p>
+        </div>
+      </div>
+
       <div class="connect-grid">
         <div class="panel">
           <h2 class="panel-title"><span class="badge badge-a">HOST</span> ルームをつくる</h2>
@@ -212,6 +271,23 @@
 
     <!-- ================= PLAY ================= -->
     <section class="screen" id="screen-play">
+      <div class="team-board" id="team-board" hidden>
+        <div class="tb-side a" id="tb-a">
+          <div class="tb-head"><span class="tb-tag a">RED</span><b>TEAM A</b><span class="tb-num" id="tb-a-num">0</span></div>
+          <div class="hp"><span class="hp-fill" id="tb-a-fill"></span></div>
+          <div class="tb-members" id="tb-a-members"></div>
+        </div>
+        <div class="tb-mid">
+          <div class="tb-time" id="tb-time">90</div>
+          <div class="tb-mode" id="tb-mode">2 vs 2 · チーム戦</div>
+        </div>
+        <div class="tb-side b" id="tb-b">
+          <div class="tb-head"><span class="tb-num" id="tb-b-num">0</span><b>TEAM B</b><span class="tb-tag b">BLUE</span></div>
+          <div class="hp"><span class="hp-fill foe" id="tb-b-fill"></span></div>
+          <div class="tb-members" id="tb-b-members"></div>
+        </div>
+      </div>
+
       <div class="battle-head" id="battle-head">
         <div class="fighter side-me">
           <div class="f-avatar" id="hp-me-avatar"></div>
@@ -285,6 +361,7 @@
         </div>
 
         <div class="level-line" id="level-line"></div>
+        <div class="team-result" id="result-team" hidden></div>
         <div class="result-broken" id="result-broken" hidden></div>
 
         <div class="result-actions" id="result-actions">
@@ -444,22 +521,23 @@
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="vendor/jsQR.js"></script>
-<script src="js/romaji.js?v=40"></script>
-<script src="js/words.js?v=40"></script>
-<script src="js/themes.js?v=40"></script>
-<script src="js/custom.js?v=40"></script>
-<script src="js/gear.js?v=40"></script>
-<script src="js/icons.js?v=40"></script>
-<script src="js/titles.js?v=40"></script>
-<script src="js/gacha.js?v=40"></script>
-<script src="js/missions.js?v=40"></script>
-<script src="js/presents.js?v=40"></script>
-<script src="js/sfx.js?v=40"></script>
-<script src="js/store.js?v=40"></script>
-<script src="js/auth.js?v=40"></script>
-<script src="js/net.js?v=40"></script>
-<script src="js/game.js?v=40"></script>
-<script src="js/ui.js?v=40"></script>
-<script src="js/main.js?v=40"></script>
+<script src="js/romaji.js?v=41"></script>
+<script src="js/words.js?v=41"></script>
+<script src="js/themes.js?v=41"></script>
+<script src="js/custom.js?v=41"></script>
+<script src="js/gear.js?v=41"></script>
+<script src="js/icons.js?v=41"></script>
+<script src="js/titles.js?v=41"></script>
+<script src="js/gacha.js?v=41"></script>
+<script src="js/missions.js?v=41"></script>
+<script src="js/presents.js?v=41"></script>
+<script src="js/sfx.js?v=41"></script>
+<script src="js/store.js?v=41"></script>
+<script src="js/auth.js?v=41"></script>
+<script src="js/net.js?v=41"></script>
+<script src="js/game.js?v=41"></script>
+<script src="js/team.js?v=41"></script>
+<script src="js/ui.js?v=41"></script>
+<script src="js/main.js?v=41"></script>
 </body>
 </html>

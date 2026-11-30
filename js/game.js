@@ -61,6 +61,7 @@
     timer: null,
     flushAt: 0,
     duration: 60,
+    endsAt: 0,
     genre: 'daily',
     deck: [],
     deckIndex: 0,
@@ -233,7 +234,7 @@
     G.words += 1;
     G.chars += G.engine.kana.length;
     G.pending += 6 + Math.floor(G.combo / 5);
-    if (G.mode === 'battle') Sfx.play('attack');
+    if (G.mode === 'battle' || G.mode === 'team') Sfx.play('attack');
     G.engine = new Romaji.Engine(nextWord());
     renderWord();
   }
@@ -283,6 +284,20 @@
   }
 
   function flush(force) {
+    if (G.mode === 'team') {
+      var tnow = Date.now();
+      if (!force && tnow - G.flushAt < 130) return;
+      G.flushAt = tnow;
+      if (G.pending > 0) { G.sent += G.pending; G.pending = 0; }
+      if (global.Team) {
+        Team.publish({
+          dmg: G.sent, words: G.words, combo: G.combo,
+          keys: G.keys, miss: G.miss,
+          acc: (G.keys + G.miss) > 0 ? (G.keys / (G.keys + G.miss)) * 100 : 100
+        });
+      }
+      return;
+    }
     if (G.mode !== 'battle') return;
     var now = Date.now();
     if (!force && now - G.flushAt < 130) return;
@@ -301,6 +316,17 @@
     if (!G.running) return;
     G.elapsed = (Date.now() - G.startedAt) / 1000;
 
+    if (G.mode === 'team') {
+      setStats();
+      var tleft = Math.max(0, ((G.endsAt || 0) - Date.now()) / 1000);
+      if ($('stat-time')) $('stat-time').textContent = tleft.toFixed(1);
+      flush(false);
+      if (global.Team) {
+        Team.renderBoard();
+        if (Team.isOver()) { finish(Team.resultForMe()); return; }
+      }
+      return;
+    }
     if (G.mode === 'solo') {
       setStats();
       var left = G.duration - G.elapsed;
@@ -329,6 +355,8 @@
     G.sent = 0; G.pending = 0; G.received = 0;
     G.elapsed = 0; G.sudden = false; G.lastResult = null;
     if ($('foe-progress')) $('foe-progress').style.width = '0%';
+    var board = $('team-board'); if (board) board.hidden = true;
+    var bhead = $('battle-head'); if (bhead) bhead.hidden = false;
     updateHp();
   }
 
@@ -347,7 +375,7 @@
     G.link = null;
 
     document.body.classList.add('mode-solo');
-    document.body.classList.remove('mode-battle');
+    document.body.classList.remove('mode-battle', 'mode-team');
 
     G.engine = new Romaji.Engine(nextWord());
     renderWord();
@@ -371,7 +399,7 @@
     G.deckIndex = 0;
 
     document.body.classList.add('mode-battle');
-    document.body.classList.remove('mode-solo');
+    document.body.classList.remove('mode-solo', 'mode-team');
 
     var gs = Store.gearStats();
     G.atkMul = gs.atkMul;
@@ -420,6 +448,43 @@
     G.timer = setInterval(tick, 60);
   }
 
+  /* ---------------- 🤝 チーム対戦（2vs2 / 3vs3） ---------------- */
+  function startTeam(opts) {
+    reset();
+    G.mode = 'team';
+    G.role = null;
+    G.link = null;
+    G.opponent = null;
+    G.genre = (opts && opts.genre) || 'daily';
+    G.rnd = Math.random;
+    G.deck = shuffle(deckWords(opts), G.rnd);
+    G.deckIndex = 0;
+    G.duration = (opts && opts.duration) || 90;
+    G.endsAt = (opts && opts.endsAt) || (Date.now() + G.duration * 1000);
+
+    var gs = Store.gearStats();
+    G.atkMul = gs.atkMul;
+    G.reduce = gs.reduce;
+    G.coinMul = gs.coinMul;
+    G.maxHp = MAX_HP + gs.hpBonus;
+    G.hp = G.maxHp;
+
+    document.body.classList.remove('mode-solo', 'mode-battle');
+    document.body.classList.add('mode-team');
+    var board = $('team-board'); if (board) board.hidden = false;
+    var bhead = $('battle-head'); if (bhead) bhead.hidden = true;
+
+    G.engine = new Romaji.Engine(nextWord());
+    renderWord();
+    setStats();
+    if (global.Team) Team.renderBoard();
+
+    G.startedAt = Date.now();
+    G.running = true;
+    clearInterval(G.timer);
+    G.timer = setInterval(tick, 60);
+  }
+
   function finish(result) {
     if (!G.running) return;
     G.running = false;
@@ -427,6 +492,7 @@
     flush(true);
 
     if (G.mode === 'battle') sendMsg({ t: 'fin', result: result });
+    if (G.mode === 'team' && global.Team) { flush(true); Team.reportResult(result); }
 
     var elapsed = Math.max(G.elapsed, 0.5);
     var wpm = (G.keys / 5) / (elapsed / 60);
@@ -466,7 +532,8 @@
       duration: G.duration,
       xp: xp,
       opponent: G.opponent,
-      sudden: G.sudden
+      sudden: G.sudden,
+      teamSummary: (G.mode === 'team' && global.Team) ? Team.summary() : null
     };
     G.lastResult = payload;
     if (G.hooks.onEnd) G.hooks.onEnd(payload);
@@ -482,6 +549,7 @@
   global.Game = {
     startSolo: startSolo,
     startBattle: startBattle,
+    startTeam: startTeam,
     stop: stop,
     handleKey: handleKey,
     receive: receive,

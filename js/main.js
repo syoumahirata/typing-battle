@@ -57,6 +57,7 @@
     COARSE = !!(global.matchMedia && global.matchMedia('(pointer: coarse)').matches);
 
     UI.init();
+    if (global.Team) Team.init();
 
     Game.hooks = {
       onEnd: onGameEnd,
@@ -66,6 +67,7 @@
 
     bindNavigation();
     bindBattleScreen();
+    bindTeamLobby();
     bindRanking();
     bindKeys();
     bindQuitAndAgain();
@@ -441,9 +443,34 @@
   }
 
   /* ================= result flow ================= */
+  function renderTeamSummary(ts, result) {
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+      });
+    }
+    function rows(team) {
+      var list = (ts.teams && ts.teams[team]) || [];
+      return list.slice().sort(function (a, b) { return b.dmg - a.dmg; }).map(function (m) {
+        return '<span class="trm' + (m.me ? ' is-me' : '') + '">' +
+          '<span class="trm-av">' + Icon.html(m.icon, m.name) + '</span>' +
+          '<span class="trm-name">' + esc((m.name || m.user).slice(0, 8)) + (m.me ? '（あなた）' : '') + '</span>' +
+          '<b class="trm-dmg">' + m.dmg + '</b></span>';
+      }).join('');
+    }
+    var win = result === 'win';
+    return '<div class="tr-head ' + (win ? 'is-win' : result === 'lose' ? 'is-lose' : 'is-draw') + '">' +
+        (win ? '🏆 チームの勝利！' : result === 'lose' ? '💧 チームの敗北…' : '🤝 引き分け') +
+        ' <small>' + esc((ts.mode || '2v2').replace('v', ' vs ')) + '・' + (ts.myTeam === 'a' ? '赤チーム' : '青チーム') + '</small></div>' +
+      '<div class="tr-teams">' +
+        '<div class="tr-team a"><div class="tr-th">🔴 TEAM A <span>' + ts.a + ' HP</span></div>' + rows('a') + '</div>' +
+        '<div class="tr-team b"><div class="tr-th">🔵 TEAM B <span>' + ts.b + ' HP</span></div>' + rows('b') + '</div>' +
+      '</div>';
+  }
+
   function onGameEnd(payload) {
     // リアルタイム対戦1戦ごとに有料装備を1回消耗
-    var broken = (payload.mode === 'battle') ? Store.useBattleGear() : [];
+    var broken = (payload.mode === 'battle' || payload.mode === 'team') ? Store.useBattleGear() : [];
     var brokenBox = $('result-broken');
     if (brokenBox) {
       if (broken.length) {
@@ -454,6 +481,19 @@
       } else {
         brokenBox.hidden = true;
         brokenBox.innerHTML = '';
+      }
+    }
+
+    // チーム戦の結果まとめ
+    var teamBox = $('result-team');
+    if (teamBox) {
+      var ts = payload.teamSummary;
+      if (payload.mode === 'team' && ts) {
+        teamBox.hidden = false;
+        teamBox.innerHTML = renderTeamSummary(ts, payload.result);
+      } else {
+        teamBox.hidden = true;
+        teamBox.innerHTML = '';
       }
     }
 
@@ -516,6 +556,36 @@
     beginBattle({ role: 'guest', seed: m.seed, genre: m.genre || Store.settings.genre, words: m.words || null });
   }
 
+  /* ---------- 対戦モード切替（1vs1 / 2vs2 / 3vs3） ---------- */
+  function setBattleMode(m) {
+    var mode = (m === '2v2' || m === '3v3') ? m : '1v1';
+    Array.prototype.forEach.call(document.querySelectorAll('[data-battle-mode]'), function (b) {
+      b.classList.toggle('is-on', b.getAttribute('data-battle-mode') === mode);
+    });
+    var team = mode !== '1v1';
+    var lobby = $('team-lobby');
+    if (lobby) lobby.hidden = !team;
+    Array.prototype.forEach.call(document.querySelectorAll('#screen-battle .connect-grid, #screen-battle .net-note'), function (el) {
+      el.hidden = team;
+    });
+    if (team) {
+      if (global.Team) Team.setMode(mode);
+      var d = $('tl-desc');
+      if (d) {
+        d.textContent = mode === '3v3'
+          ? '3vs3 は 赤/青 各3人まで（最大6人）。ホストが開始すると全員同時にスタートします。'
+          : '2vs2 は 赤/青 各2人まで（最大4人）。ホストが開始すると全員同時にスタートします。';
+      }
+    }
+    bindBattleScreen._mode = mode;
+  }
+
+  function bindTeamLobby() {
+    Array.prototype.forEach.call(document.querySelectorAll('[data-battle-mode]'), function (b) {
+      b.addEventListener('click', function () { setBattleMode(b.getAttribute('data-battle-mode')); });
+    });
+  }
+
   function bindQuitAndAgain() {
     var quit = $('btn-quit');
     if (quit) {
@@ -524,7 +594,11 @@
           title: 'プレイをやめますか？',
           html: '<p>このプレイのスコアは保存されません。</p>',
           actions: [
-            { label: 'やめる', cls: 'btn-primary', onClick: function () { Game.stop(false); UI.go('home'); } },
+            { label: 'やめる', cls: 'btn-primary', onClick: function () {
+              if (Game.mode === 'team' && global.Team) Team.abort();
+              Game.stop(false);
+              UI.go('home');
+            } },
             { label: 'つづける' }
           ]
         });
@@ -534,6 +608,13 @@
     var again = $('btn-again');
     if (again) {
       again.addEventListener('click', function () {
+        if (Game.mode === 'team') {
+          var wasMode = (global.Team && Team.room && Team.room.mode) || '2v2';
+          if (global.Team) Team.leave(true);
+          setBattleMode(wasMode);
+          UI.go('battle');
+          return;
+        }
         if (Game.mode === 'battle') {
           if (!battle.link || !battle.link.alive) {
             UI.toast('相手との接続が切れています');
