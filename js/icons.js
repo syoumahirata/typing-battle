@@ -51,6 +51,34 @@
       '<circle cx="32" cy="33" r="27" fill="#ffffff" opacity=".07"/>';
   }
 
+  /* 大森元貴アイコン（背景色だけ差し替え） */
+  function omoriSVG(u, c1, c2) {
+    return backdrop(u, c1, c2) +
+      '<defs><linearGradient id="' + u + 'gd" x1="0" y1="0" x2="1" y2="0">' +
+        '<stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#ff9f43"/></linearGradient></defs>' +
+      bust({ hair: '#2b1a12', cloth: '#0b241c' }) +
+      '<g transform="translate(3 2) rotate(18 46 52)">' +
+        '<rect x="43.4" y="14" width="5.2" height="32" rx="2" fill="#241a12"/>' +
+        '<rect x="44.4" y="18" width="3.2" height="26" fill="url(#' + u + 'gd)" opacity=".7"/>' +
+        '<rect x="44.4" y="24" width="3.2" height=".9" fill="#2a1a12"/>' +
+        '<rect x="44.4" y="30" width="3.2" height=".9" fill="#2a1a12"/>' +
+        '<rect x="44.4" y="36" width="3.2" height=".9" fill="#2a1a12"/>' +
+        '<path d="M41.4 14h10.2l1.8 5.2H39.6z" fill="#1b1b24"/>' +
+        '<circle cx="43.4" cy="16.2" r="1" fill="#dfe6ee"/><circle cx="47.6" cy="16.2" r="1" fill="#dfe6ee"/>' +
+        '<ellipse cx="46" cy="52" rx="9.6" ry="8" fill="#d19a5b"/>' +
+        '<circle cx="46" cy="51" r="2.9" fill="#3a2410"/>' +
+        '<rect x="35.8" y="53.4" width="6" height="2" rx="1" fill="#3a2410"/>' +
+      '</g>' +
+      headphones('#0d1a15') +
+      '<g transform="rotate(20 46 34)">' +
+        '<rect x="43" y="27.5" width="6" height="10" rx="3" fill="#e9eff6"/>' +
+        '<rect x="44.2" y="36.5" width="3.6" height="9" rx="1.8" fill="#94a2b4"/>' +
+        '<rect x="41.4" y="37.6" width="9.2" height="2.2" rx="1.1" fill="#94a2b4"/>' +
+      '</g>' +
+      '<path d="M12 22c3.4 1.2 5.2 3.4 4.6 6.6" stroke="#ffffff" stroke-width="1.6" fill="none" opacity=".5" stroke-linecap="round"/>' +
+      '<circle cx="11.6" cy="29.4" r="2.4" fill="#ffffff" opacity=".5"/>';
+  }
+
   var ICONS = [
     /* ---------- 標準 ---------- */
     {
@@ -67,38 +95,22 @@
       }
     },
 
-    /* ---------- ボーカル＆ギター（グリーン／マイク・ギター） ---------- */
+    /* ---------- ボーカル＆ギター（背景色ちがい／マイク・ギター） ---------- */
     {
       id: 'ic_omori', name: '大森元貴', sub: 'ボーカル＆ギター・ミセスカラー', price: 10000,
-      svg: function (name, u) {
-        return backdrop(u, '#07352a', '#2fbf87') +
-          '<defs><linearGradient id="' + u + 'gd" x1="0" y1="0" x2="1" y2="0">' +
-            '<stop offset="0" stop-color="#ffe08a"/><stop offset="1" stop-color="#ff9f43"/></linearGradient></defs>' +
-          bust({ hair: '#2b1a12', cloth: '#0b241c' }) +
-          /* アコースティックギター（右下） */
-          '<g transform="translate(3 2) rotate(18 46 52)">' +
-            '<rect x="43.4" y="14" width="5.2" height="32" rx="2" fill="#241a12"/>' +
-            '<rect x="44.4" y="18" width="3.2" height="26" fill="url(#' + u + 'gd)" opacity=".7"/>' +
-            '<rect x="44.4" y="24" width="3.2" height=".9" fill="#2a1a12"/>' +
-            '<rect x="44.4" y="30" width="3.2" height=".9" fill="#2a1a12"/>' +
-            '<rect x="44.4" y="36" width="3.2" height=".9" fill="#2a1a12"/>' +
-            '<path d="M41.4 14h10.2l1.8 5.2H39.6z" fill="#1b1b24"/>' +
-            '<circle cx="43.4" cy="16.2" r="1" fill="#dfe6ee"/><circle cx="47.6" cy="16.2" r="1" fill="#dfe6ee"/>' +
-            '<ellipse cx="46" cy="52" rx="9.6" ry="8" fill="#d19a5b"/>' +
-            '<circle cx="46" cy="51" r="2.9" fill="#3a2410"/>' +
-            '<rect x="35.8" y="53.4" width="6" height="2" rx="1" fill="#3a2410"/>' +
-          '</g>' +
-          headphones('#0d1a15') +
-          /* マイク */
-          '<g transform="rotate(20 46 34)">' +
-            '<rect x="43" y="27.5" width="6" height="10" rx="3" fill="#e9eff6"/>' +
-            '<rect x="44.2" y="36.5" width="3.6" height="9" rx="1.8" fill="#94a2b4"/>' +
-            '<rect x="41.4" y="37.6" width="9.2" height="2.2" rx="1.1" fill="#94a2b4"/>' +
-          '</g>' +
-          /* 音符 */
-          '<path d="M12 22c3.4 1.2 5.2 3.4 4.6 6.6" stroke="#ffffff" stroke-width="1.6" fill="none" opacity=".5" stroke-linecap="round"/>' +
-          '<circle cx="11.6" cy="29.4" r="2.4" fill="#ffffff" opacity=".5"/>';
-      }
+      svg: function (name, u) { return omoriSVG(u, '#07352a', '#2fbf87'); }
+    },
+    {
+      id: 'ic_omori_green', name: '大森元貴（緑）', sub: 'ボーカル＆ギター・緑背景', price: 4000,
+      svg: function (name, u) { return omoriSVG(u, '#053a2b', '#3ddc97'); }
+    },
+    {
+      id: 'ic_omori_red', name: '大森元貴（赤）', sub: 'ボーカル＆ギター・赤背景', price: 6000,
+      svg: function (name, u) { return omoriSVG(u, '#3d0713', '#ff4d6d'); }
+    },
+    {
+      id: 'ic_omori_gold', name: '大森元貴（金）', sub: 'ボーカル＆ギター・金背景', price: 12000,
+      svg: function (name, u) { return omoriSVG(u, '#3a2604', '#ffd166'); }
     },
 
     /* ---------- キーボード＆フルート（ブルー） ---------- */
