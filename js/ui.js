@@ -332,8 +332,10 @@
           btn = '<button class="btn btn-sm btn-ghost gear-btn" data-title="' + t.id + '">装備する</button>';
         } else {
           var afford = po ? Store.earnedCoins() >= t.price : (p.coins || 0) >= t.price;
-          btn = '<button class="btn btn-sm btn-primary gear-btn" data-title="' + t.id + '"' +
-            (afford ? '' : ' disabled title="プレイで稼いだコインが足りません（配布コインでは購入できません）"') + '>🪙 ' + t.price.toLocaleString() + '</button>';
+          btn = po && !afford
+            ? '<button class="btn btn-sm btn-locked gear-btn" data-title="' + t.id + '" disabled title="プレイで稼いだコインが足りません（配布コインでは購入できません）">🔒 ' + t.price.toLocaleString() + '</button>'
+            : '<button class="btn btn-sm btn-primary gear-btn" data-title="' + t.id + '"' +
+              (afford ? '' : ' disabled') + '>🪙 ' + t.price.toLocaleString() + '</button>';
         }
 
         var editBtn = (t.song && has) ? '<button class="btn btn-ghost btn-sm title-edit" data-song-edit="1">曲名</button>' : '';
@@ -392,9 +394,11 @@
           btn = '<button class="btn btn-sm btn-ghost gear-btn" data-icon="' + it.id + '">装備する</button>';
         } else {
           var afford = po ? Store.earnedCoins() >= it.price : (p.coins || 0) >= it.price;
-          btn = '<button class="btn btn-sm btn-primary gear-btn" data-icon="' + it.id + '"' +
-            (afford ? '' : ' disabled title="プレイで稼いだコインが足りません（配布コインでは購入できません）"') + '>' +
-            (it.price ? '🪙 ' + it.price.toLocaleString() : '無料') + '</button>';
+          btn = po && !afford
+            ? '<button class="btn btn-sm btn-locked gear-btn" data-icon="' + it.id + '" disabled title="プレイで稼いだコインが足りません（配布コインでは購入できません）">🔒 ' + it.price.toLocaleString() + '</button>'
+            : '<button class="btn btn-sm btn-primary gear-btn" data-icon="' + it.id + '"' +
+              (afford ? '' : ' disabled') + '>' +
+              (it.price ? '🪙 ' + it.price.toLocaleString() : '無料') + '</button>';
         }
         html += '<div class="icon-item' + (on ? ' is-on' : '') + (po ? ' is-po' : '') + '">' +
           '<span class="ic-thumb">' + Icon.html(it.id, p.name) + '</span>' +
