@@ -97,25 +97,25 @@
 
     /* ---------- ボーカル＆ギター（背景色ちがい／マイク・ギター） ---------- */
     {
-      id: 'ic_omori', name: '大森元貴', sub: 'ボーカル＆ギター・ミセスカラー', price: 10000,
+      id: 'ic_omori', name: '大森元貴', sub: 'ボーカル＆ギター・ミセスカラー', price: 10000, playOnly: true,
       svg: function (name, u) { return omoriSVG(u, '#07352a', '#2fbf87'); }
     },
     {
-      id: 'ic_omori_green', name: '大森元貴（緑）', sub: 'ボーカル＆ギター・緑背景', price: 4000,
+      id: 'ic_omori_green', name: '大森元貴（緑）', sub: 'ボーカル＆ギター・緑背景', price: 4000, playOnly: true,
       svg: function (name, u) { return omoriSVG(u, '#053a2b', '#3ddc97'); }
     },
     {
-      id: 'ic_omori_red', name: '大森元貴（赤）', sub: 'ボーカル＆ギター・赤背景', price: 6000,
+      id: 'ic_omori_red', name: '大森元貴（赤）', sub: 'ボーカル＆ギター・赤背景', price: 6000, playOnly: true,
       svg: function (name, u) { return omoriSVG(u, '#3d0713', '#ff4d6d'); }
     },
     {
-      id: 'ic_omori_gold', name: '大森元貴（金）', sub: 'ボーカル＆ギター・金背景', price: 12000,
+      id: 'ic_omori_gold', name: '大森元貴（金）', sub: 'ボーカル＆ギター・金背景', price: 12000, playOnly: true,
       svg: function (name, u) { return omoriSVG(u, '#3a2604', '#ffd166'); }
     },
 
     /* ---------- キーボード＆フルート（ブルー） ---------- */
     {
-      id: 'ic_fujisawa', name: '藤澤涼架', sub: 'キーボード＆フルート', price: 7500,
+      id: 'ic_fujisawa', name: '藤澤涼架', sub: 'キーボード＆フルート', price: 7500, playOnly: true,
       svg: function (name, u) {
         return backdrop(u, '#0a2440', '#3aa9f0') +
           bust({ hair: '#4b3524', cloth: '#0b2135' }) +
@@ -144,7 +144,7 @@
 
     /* ---------- エレキギター（マゼンタ） ---------- */
     {
-      id: 'ic_wakai', name: '若井滉斗', sub: 'エレキギター', price: 7500,
+      id: 'ic_wakai', name: '若井滉斗', sub: 'エレキギター', price: 7500, playOnly: true,
       svg: function (name, u) {
         return backdrop(u, '#2a0a24', '#e0397f') +
           bust({ hair: '#1c1116', cloth: '#1a1030' }) +

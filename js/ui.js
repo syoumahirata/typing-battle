@@ -64,6 +64,7 @@
       if ($('me-coins')) {
         var b = $('me-coins').querySelector('b');
         if (b) b.textContent = (p.coins || 0).toLocaleString();
+        $('me-coins').title = 'コイン（うちプレイ獲得 ' + Store.earnedCoins().toLocaleString() + ' 🪙）';
       }
       if ($('me-avatar')) $('me-avatar').innerHTML = Icon.html(Store.equippedIcon(), p.name);
       var titleHTML = Title.html(Store.equippedTitle(), Store.favoriteSong());
@@ -173,11 +174,21 @@
     },
 
     /* ---------- shop ---------- */
+    /** 配布コインでは買えないアイテムの注記（理由つき） */
+    _playOnlyNote: function (price, owned) {
+      var short = Math.max(0, Math.round(price) - Store.earnedCoins());
+      return '<span class="po-badge">🎮 プレイ獲得コイン専用（配布コイン不可）</span>' +
+        (!owned && short > 0
+          ? '<span class="po-short">プレイで稼ぐと買えます（あと ' + short.toLocaleString() + ' 🪙）</span>'
+          : '');
+    },
+
     renderShop: function () {
       var host = $('shop-grid');
       if (!host) return;
       var p = Store.profile;
       if ($('shop-coins')) $('shop-coins').textContent = (p.coins || 0).toLocaleString();
+      if ($('shop-earned')) $('shop-earned').textContent = Store.earnedCoins().toLocaleString();
       var eq = p.equipped || {};
       var owned = p.owned || [];
       host.innerHTML = '';
@@ -313,21 +324,23 @@
       Title.list().forEach(function (t) {
         var has = owned.indexOf(t.id) >= 0;
         var on = cur === t.id;
+        var po = !!t.playOnly;
         var btn;
         if (on) {
           btn = '<button class="btn btn-sm gear-btn is-on" disabled>装備中</button>';
         } else if (has) {
           btn = '<button class="btn btn-sm btn-ghost gear-btn" data-title="' + t.id + '">装備する</button>';
         } else {
-          var afford = (p.coins || 0) >= t.price;
+          var afford = po ? Store.earnedCoins() >= t.price : (p.coins || 0) >= t.price;
           btn = '<button class="btn btn-sm btn-primary gear-btn" data-title="' + t.id + '"' +
-            (afford ? '' : ' disabled') + '>🪙 ' + t.price.toLocaleString() + '</button>';
+            (afford ? '' : ' disabled title="プレイで稼いだコインが足りません（配布コインでは購入できません）"') + '>🪙 ' + t.price.toLocaleString() + '</button>';
         }
 
         var editBtn = (t.song && has) ? '<button class="btn btn-ghost btn-sm title-edit" data-song-edit="1">曲名</button>' : '';
+        var poNote = po ? UI._playOnlyNote(t.price, has) : '';
 
-        html += '<div class="title-item' + (on ? ' is-on' : '') + (t.song ? ' is-song' : '') + '">' +
-          '<span class="ti-chip">' + Title.html(t.id, song) + '</span>' +
+        html += '<div class="title-item' + (on ? ' is-on' : '') + (t.song ? ' is-song' : '') + (po ? ' is-po' : '') + '">' +
+          '<span class="ti-main"><span class="ti-chip">' + Title.html(t.id, song) + '</span>' + poNote + '</span>' +
           '<span class="ti-btns">' + btn + editBtn + '</span></div>';
       });
 
@@ -371,19 +384,22 @@
       Icon.list().forEach(function (it) {
         var has = owned.indexOf(it.id) >= 0;
         var on = cur === it.id;
+        var po = !!it.playOnly;
         var btn;
         if (on) {
           btn = '<button class="btn btn-sm gear-btn is-on" disabled>装備中</button>';
         } else if (has) {
           btn = '<button class="btn btn-sm btn-ghost gear-btn" data-icon="' + it.id + '">装備する</button>';
         } else {
-          var afford = (p.coins || 0) >= it.price;
+          var afford = po ? Store.earnedCoins() >= it.price : (p.coins || 0) >= it.price;
           btn = '<button class="btn btn-sm btn-primary gear-btn" data-icon="' + it.id + '"' +
-            (afford ? '' : ' disabled') + '>' + (it.price ? '🪙 ' + it.price.toLocaleString() : '無料') + '</button>';
+            (afford ? '' : ' disabled title="プレイで稼いだコインが足りません（配布コインでは購入できません）"') + '>' +
+            (it.price ? '🪙 ' + it.price.toLocaleString() : '無料') + '</button>';
         }
-        html += '<div class="icon-item' + (on ? ' is-on' : '') + '">' +
+        html += '<div class="icon-item' + (on ? ' is-on' : '') + (po ? ' is-po' : '') + '">' +
           '<span class="ic-thumb">' + Icon.html(it.id, p.name) + '</span>' +
-          '<span class="gi-main"><b>' + esc(it.name) + '</b><small>' + esc(it.sub) + '</small></span>' +
+          '<span class="gi-main"><b>' + esc(it.name) + '</b><small>' + esc(it.sub) + '</small>' +
+          (po ? UI._playOnlyNote(it.price, has) : '') + '</span>' +
           btn + '</div>';
       });
 

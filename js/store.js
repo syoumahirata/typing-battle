@@ -14,6 +14,8 @@
   var PBKDF2_ITER = 120000;
   var MAX_LEVEL = 100;
   var FOUNDERS = ['syoumahirata'];
+  var SIGNUP_COINS = 10000;   // 新規登録プレゼント（配布コイン）
+  var FOUNDER_COINS = 99999;  // デベロッパーアカウントのコイン
 
   /* 学校コード（プリセット） */
   var SCHOOL_PRESETS = { 'shuto': '岩国市立周東中学校' };
@@ -218,7 +220,8 @@
       profile: {
         id: randomId(8), name: name || '', xp: 0, bestWpm: 0, bestScore: 0, bestCombo: 0,
         plays: 0, wins: 0, losses: 0, keys: 0, founder: false,
-        coins: 0,
+        coins: SIGNUP_COINS,   // 配布コイン（新規登録プレゼント 10,000）
+        earnedCoins: 0,        // プレイで稼いだコイン（限定アイテムはこちらでしか買えない）
         owned: defaultOwned(),
         equipped: { weapon: Gear.DEFAULTS.weapon, armor: Gear.DEFAULTS.armor, charm: Gear.DEFAULTS.charm },
         gearUses: {},
@@ -340,6 +343,7 @@
       plays: p.plays,
       bestWpm: p.bestWpm,
       coins: p.coins || 0,
+      earnedCoins: p.earnedCoins || 0,
       ownedGear: p.owned || [],
       equipped: Object.assign({}, p.equipped || Gear.DEFAULTS, { icon: equippedIcon() }),
       ownedIcons: p.ownedIcons || defaultIcons(),
@@ -403,6 +407,8 @@
 
     // 旧データ移行（コイン・装備）
     if (typeof data.profile.coins !== 'number') data.profile.coins = 0;
+    // 旧データには「プレイ獲得」の区別がないため、所持コインをそのままプレイ獲得分として引き継ぐ
+    if (typeof data.profile.earnedCoins !== 'number') data.profile.earnedCoins = Math.max(0, Math.round(data.profile.coins || 0));
     if (!Array.isArray(data.profile.owned) || !data.profile.owned.length) data.profile.owned = defaultOwned();
     if (!data.profile.equipped) data.profile.equipped = defaults('').profile.equipped;
 
@@ -445,7 +451,8 @@
       data.profile.founder = true;
       var minXp = totalToReach(MAX_LEVEL);
       if (data.profile.xp < minXp) data.profile.xp = minXp;
-      if (data.profile.coins < 99999) data.profile.coins = 99999;
+      if (data.profile.coins < FOUNDER_COINS) data.profile.coins = FOUNDER_COINS;
+      if (data.profile.earnedCoins < FOUNDER_COINS) data.profile.earnedCoins = FOUNDER_COINS;
     }
     save();
 
@@ -621,6 +628,7 @@
     if (c.nickname && (!p.name || p.name === accountName())) { p.name = String(c.nickname).slice(0, 12); changed = true; }
     if (c.id && !p.id) { p.id = c.id; changed = true; }
     if (typeof c.coins === 'number' && c.coins > (p.coins || 0)) { p.coins = c.coins; changed = true; }
+    if (typeof c.earnedCoins === 'number' && c.earnedCoins > (p.earnedCoins || 0)) { p.earnedCoins = Math.round(c.earnedCoins); changed = true; }
     if (Array.isArray(c.ownedGear)) {
       if (!Array.isArray(p.owned)) p.owned = defaultOwned();
       c.ownedGear.forEach(function (id) { if (p.owned.indexOf(id) < 0) { p.owned.push(id); changed = true; } });
@@ -800,6 +808,8 @@
         writeJSON(userKey(key), fresh);
         setSession(key);
         data = fresh;
+        // 初回ログイン時に「10,000コインプレゼント」の案内を出すためのフラグ
+        try { global.localStorage.setItem('typebattle.welcome.v3', '1'); } catch (e) {}
         return signMap(true, { user: normUser(username), cloud: !!cloudUsed });
       }
 
@@ -819,6 +829,7 @@
           plays: 0,
           bestWpm: 0,
           coins: fresh.profile.coins || 0,
+          earnedCoins: fresh.profile.earnedCoins || 0,
           ownedGear: fresh.profile.owned,
           gearUses: fresh.profile.gearUses || {},
           gearUsesAt: 0,
@@ -872,6 +883,7 @@
     local.profile.plays = Math.max(local.profile.plays || 0, crec.plays || 0);
     local.profile.bestWpm = Math.max(local.profile.bestWpm || 0, crec.bestWpm || 0);
     local.profile.coins = Math.max(local.profile.coins || 0, Math.round(crec.coins || 0));
+    local.profile.earnedCoins = Math.max(local.profile.earnedCoins || 0, Math.round(crec.earnedCoins || 0));
     if (Array.isArray(crec.ownedGear)) {
       if (!Array.isArray(local.profile.owned)) local.profile.owned = defaultOwned();
       crec.ownedGear.forEach(function (id) {
@@ -959,9 +971,20 @@
   }
 
   /* ---------------- coins & gear ---------------- */
+  /** プレイで稼いだコイン（限定アイテムの購入に使える分） */
+  function earnedCoins() {
+    return Math.max(0, Math.round((data && data.profile && data.profile.earnedCoins) || 0));
+  }
+
   function addCoins(n) {
     var p = data.profile;
-    p.coins = Math.max(0, Math.round((p.coins || 0) + n));
+    var amount = Math.round(n || 0);
+    p.coins = Math.max(0, Math.round((p.coins || 0) + amount));
+    // 練習・対戦の報酬は「プレイ獲得コイン」にも加算される
+    if (amount > 0) {
+      if (typeof p.earnedCoins !== 'number') p.earnedCoins = 0;
+      p.earnedCoins = Math.max(0, Math.round(p.earnedCoins + amount));
+    }
     save(); pushCloud(1500);
     return p.coins;
   }
@@ -1069,8 +1092,12 @@
     var t = Title.find(id);
     if (!t) return { ok: false, error: '称号が見つかりません' };
     if (ownsTitle(id)) return { ok: false, error: 'すでに持っています' };
+    if (t.playOnly && earnedCoins() < t.price) {
+      return { ok: false, error: '「' + t.name + '」はプレイで稼いだコイン専用です（プレイ獲得コインがあと ' + (t.price - earnedCoins()).toLocaleString() + ' 🪙 必要）' };
+    }
     if ((data.profile.coins || 0) < t.price) return { ok: false, error: 'コインが足りません' };
     data.profile.coins = Math.round((data.profile.coins || 0) - t.price);
+    if (t.playOnly) data.profile.earnedCoins = Math.max(0, earnedCoins() - t.price);
     if (!Array.isArray(data.profile.ownedTitles)) data.profile.ownedTitles = [];
     data.profile.ownedTitles.push(id);
     if (t.song) data.profile.favoriteSong = Title.cleanSong(song);
@@ -1232,8 +1259,12 @@
       save(); pushCloud(800);
       return { ok: true, item: it, free: true };
     }
+    if (it.playOnly && earnedCoins() < it.price) {
+      return { ok: false, error: '「' + it.name + '」はプレイで稼いだコイン専用です（プレイ獲得コインがあと ' + (it.price - earnedCoins()).toLocaleString() + ' 🪙 必要）' };
+    }
     if ((data.profile.coins || 0) < it.price) return { ok: false, error: 'コインが足りません' };
     data.profile.coins = Math.round((data.profile.coins || 0) - it.price);
+    if (it.playOnly) data.profile.earnedCoins = Math.max(0, earnedCoins() - it.price);
     data.profile.ownedIcons.push(id);
     save(); pushCloud(1000);
     return { ok: true, item: it };
@@ -1277,6 +1308,8 @@
 
     addXp: addXp,
     addCoins: addCoins,
+    earnedCoins: earnedCoins,
+    signupCoins: SIGNUP_COINS,
     ownsGear: ownsGear,
     buyGear: buyGear,
     equipGear: equipGear,

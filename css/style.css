@@ -575,6 +575,23 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
   background:rgba(255,209,102,.1);border:1px solid rgba(255,209,102,.3);font-size:12px;color:var(--ink-dim);
 }
 .shop-wallet strong{font-family:var(--mono);font-size:18px;color:var(--yellow)}
+.wallet-earned{
+  display:inline-flex;align-items:center;gap:6px;margin-left:6px;padding-left:12px;
+  border-left:1px solid rgba(255,209,102,.3);color:var(--ink-mute);
+}
+.wallet-earned strong{font-size:14px;color:var(--cyan)}
+/* 配布コイン不可（プレイ獲得コイン専用）の表示 */
+.po-badge{
+  display:inline-flex;align-items:center;gap:4px;margin-top:2px;padding:2px 7px;border-radius:999px;
+  font-size:9.5px;font-weight:800;line-height:1.5;letter-spacing:.01em;
+  background:rgba(34,211,238,.12);border:1px solid rgba(34,211,238,.4);color:#a5f3fc;
+}
+.po-short{font-size:10px;color:var(--yellow);font-family:var(--mono)}
+.title-item.is-po{border-color:rgba(34,211,238,.28)}
+.icon-item.is-po{border-color:rgba(34,211,238,.28)}
+.ti-main{display:flex;flex-direction:column;align-items:flex-start;gap:3px;min-width:0}
+.welcome-coins{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0 4px;font-family:var(--mono);font-size:26px;font-weight:800;color:var(--yellow)}
+.welcome-note{margin-top:10px;padding:10px 12px;border-radius:12px;background:rgba(34,211,238,.09);border:1px solid rgba(34,211,238,.32);font-size:12px;color:#c9f7ff;line-height:1.7}
 .shop-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
 .shop-panel{margin-bottom:0}
 .gear-list{display:flex;flex-direction:column;gap:8px}

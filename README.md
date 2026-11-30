@@ -6,7 +6,7 @@
 
 ![TYPE BATTLE](preview.png)
 
-スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png) / [ショップ](screenshots/shop.png) / [アイコン](screenshots/icons.png) / [対戦のアイコン](screenshots/icons-battle.png) / [装備の破損](screenshots/gear-durability.png) / [校内ランキング](screenshots/school.png) / [学校コード未登録のエラー](screenshots/school-error.png) / [称号](screenshots/titles.png) / [じぶんで指定](screenshots/custom-theme.png)
+スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png) / [ショップ](screenshots/shop.png) / [アイコン](screenshots/icons.png) / [対戦のアイコン](screenshots/icons-battle.png) / [装備の破損](screenshots/gear-durability.png) / [校内ランキング](screenshots/school.png) / [学校コード未登録のエラー](screenshots/school-error.png) / [称号](screenshots/titles.png) / [じぶんで指定](screenshots/custom-theme.png) / [新規登録ボーナスとショップ](screenshots/welcome-coins.png)
 
 ---
 
@@ -159,6 +159,11 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 ## コインと装備（ショップ）
 
 - ひとり練習・対戦で **XPと🪙コイン** がもらえます（勝利は多め、お守りでコイン倍率アップ）。
+- **新規登録ボーナス**: アカウント作成時に **10,000コイン** をプレゼントします。
+- コインは2種類の残高で管理します。
+  - `coins` … 所持コイン全体（新規登録プレゼントなどの配布コインを含む）
+  - `earnedCoins` … **ゲームをプレイして稼いだコイン**。🎮マークの限定アイコン・称号はこの残高が価格以上ないと買えず、購入すると `coins` と `earnedCoins` の両方から減ります。練習・対戦の報酬は両方に加算されます。
+  - 旧データ（`earnedCoins` がないアカウント）は、所持コインをそのままプレイ獲得分として引き継ぎます。
 - コインの相場は控えめです：**30秒練習で25〜35枚、60秒練習で55〜70枚、対戦勝利で60〜80枚**ほど（速く打つほど少し増える）。レアアイコンは数日かけて時める目標額になります。
 - ホームの **「🛒 ショップ・装備」** で3スロットを強化できます。
 
@@ -170,7 +175,7 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 
 - 装備は対戦に即反映されます。HPバーの下に「攻撃 1.20× / HP 480 / 軽減 10%」のように表示され、相手の装備も同期されます（`hello` メッセージで最大HP・装備名を共有）。
 - **耐久（使用回数）**: コインで買う有料装備は **1回の購入で5戦ぶん**。リアルタイム対戦を1戦終えるごとに装備中の有料装備の残り回数が1减り、ショップに「残り ○回」と出ます。0回になると壊れて所有から外れ、そのスロットは初期装備（無料）に戻ります（結果画面に「装備が壊れました」を表示）。初期装備とアイコンは回数無制限。
-- `coins` / `ownedGear` / `equipped` は Firebase と LocalStorage の両方に保存されます。特別アカウント（`syoumahirata`）は初期コイン **99,999**。
+- `coins` / `earnedCoins` / `ownedGear` / `equipped` は Firebase と LocalStorage の両方に保存されます。特別アカウント（`syoumahirata`）は初期コイン **99,999**（`earnedCoins` も 99,999）。
 
 ## 🎨 アイコン（アバター）
 
@@ -192,6 +197,7 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 | スター | きらめく星 | 300 |
 
 - 画像は**すべてコード内のオリジナルSVG**（インライン描画）。外部画像URL・実写写真は使っていないので、リンク切れや肖像権の心配がありません。
+- **大森元貴（4色）・藤澤涼架・若井滉斗のアイコンは🎮「プレイ獲得コイン専用（配布コイン不可）」**。新規登録プレゼントのコインだけでは買えず、練習・対戦で稼いだ `earnedCoins` が価格以上必要です（ショップで理由と不足分を表示し、ボタンは無効化）。
 - `ownedIcons` / `equippedIcon` / `iconUpdatedAt` を Firebase（`/users/{username}.json`）と LocalStorage の両方に保存し、端末間・ランキング・対戦で同期します。未所持のアイコンはクラウド側の値でも採用しません。
 - 新しいアイコンを足すときは `js/icons.js` の `ICONS` 配列に `{id, name, sub, price, svg}` を追加するだけです。
 
@@ -218,6 +224,7 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 - **オリジナル称号 20種**（各1,000コイン）: 電光石火 / ノーミス職人 / 孤高のタイピスト / 爆速の指先 / コンボの鬼 / 静かなる刺客 / 放課後の覇者 / 深夜のキーボード / 一撃必殺 / タイピング界の風 / 不屈のチャレンジャー / ミスタッチ知らず / 無限のスタミナ / 高速連打マスター / 黒鍵の魔術師 / 光速の思考 / 勝負師 / 今日も絶好調 / 記録更新中 / 伝説のはじまり
 - **「好きな曲は〇〇」**（3色別売り）: 緑 2,000 / 赤 4,000 / 金 10,000。購入・装備時に曲名を入力でき、「好きな曲は「〇〇」」として表示。あとから「曲名」ボタンでいつでも変更できます（曲名は必ずエスケープして描画）。
 - **「生粋のミセスファン」**（3色別売り）: 緑ver 3,000 / 赤ver 5,000 / 金ver 10,000（金はグラデ＋発光枠）。
+- **「好きな曲は〇〇」（3色）と「生粋のミセスファン」（3色）は🎮「プレイ獲得コイン専用（配布コイン不可）」**。新規登録プレゼントのコインだけでは買えず、プレイで稼いだ `earnedCoins` が価格以上必要です。
 
 `ownedTitles` / `equippedTitle` / `favoriteSong` / `titleUpdatedAt` を Firebase と LocalStorage に保存して同期します。
 
