@@ -9,9 +9,16 @@
 
   var MAX_WORDS = 40;
   var MIN_WORDS = 5;
-  var STOP = ('です ます こと もの ため として による など および また この その して した する から まで ' +
-    'より について という られ れる られた している した しま でし だっ ます ません よう そう ここ そこ ' +
-    'これ それ あれ どの どこ いつ だれ による における として について に関 関す 呼ば 含む 含ま').split(/\s+/);
+  var STOP = ('です ます ません でした だっ である であり だっ こと もの ため よう そう ここ そこ あそこ ' +
+    'この その あの これ それ あれ どの どこ いつ だれ なぜ には では とは へは から まで より ほど など ' +
+    'および あるいは または そして しかし また そこで つまり として としての について における による によって ' +
+    'という といい という され される られる れる れた られた している して した する しま いられ できる ' +
+    'およびその そのもの 関する 関して 含む 含ま 呼ば 呼ばれる 場合 ばあい とき ところ ほか ほかに それぞれ ' +
+    'ほとんど すべて とても さらに すでに まだ もう だけ しか ほど くらい ぐらい ' +
+    'いられる おける よる として および あるいは または そして しかし そこで つまり もので ことで ことから ばあい').split(/\s+/);
+
+  var STOP_EN = ('the and of in a an for to is on by with as at from that this these those or be are was were ' +
+    'it its not no into over under about above after before between during through').split(/\s+/);
 
   /* カタカナ → ひらがな（ローマ字エンジンで打てるように） */
   function kataToHira(s) {
@@ -49,12 +56,34 @@
   }
 
   /* ---- Wikipedia日本語版 検索（CORS: origin=*） ---- */
+  /* 文の切れ端の末尾「の」を落とす（ろしあの→ろしあ） */
+  function stripTrailingNo(w) {
+    if (/^[ぁ-ゖー]+$/.test(w) && w.length > 3 && w.charAt(w.length - 1) === 'の') {
+      return w.slice(0, -1);
+    }
+    return w;
+  }
+
+  /* 文の切れ端っぽい語を落とす */
+  function looksJunk(n) {
+    if (/^[a-z]+$/.test(n)) return n.length < 3;
+    if (/[0-9]/.test(n)) return true;
+    if (/(ている|でいる|しまう|しまっ|られる|させる|されて|されて|している)$/.test(n)) return true;
+    if (/(ください|という|ような|ための|による|について|として|および|など|ばかり|みたい|そうな)$/.test(n)) return true;
+    return false;
+  }
+
   function pushRuns(out, text) {
-    var runs = String(text || '').match(/[ぁ-ゖァ-ヺーA-Za-z0-9]{2,14}/g) || [];
+    var runs = String(text || '').match(/[ぁ-ゖァ-ヺーA-Za-z0-9]{2,}/g) || [];
     runs.forEach(function (w) {
+      if (String(w).length > 12) return;          // 途中で切れた長い語は捨てる
       var n = norm(w).toLowerCase();
+      if (isStop(n)) return;
+      n = stripTrailingNo(n);
       if (!valid(n) || isStop(n)) return;
+      if (STOP_EN.indexOf(n) >= 0) return;
       if (/^[0-9]+$/.test(n)) return;
+      if (looksJunk(n)) return;
       out.push(n);
     });
   }
@@ -122,7 +151,7 @@
       }
       add(dict, MAX_WORDS);
       add(own, MAX_WORDS);
-      add(cleanWords(wiki), MAX_WORDS);
+      add(cleanWords(wiki), 15);
       merged = merged.slice(0, MAX_WORDS);
 
       return {
