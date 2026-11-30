@@ -14,6 +14,7 @@
   var PBKDF2_ITER = 120000;
   var MAX_LEVEL = 100;
   var FOUNDERS = ['syoumahirata'];
+  var FOUNDER_LEVEL = 72;      // 公式アカウント（syoumahirata）のレベル
   var SIGNUP_COINS = 10000;   // 新規登録プレゼント（配布コイン）
   var FOUNDER_COINS = 99999;  // デベロッパーアカウントのコイン
 
@@ -276,6 +277,9 @@
     };
   }
 
+  /** 公式アカウント（syoumahirata）のXP＝Lv.72 ちょうど（575,100） */
+  function founderXp() { return totalToReach(FOUNDER_LEVEL); }
+
   /* ---------- friends <-> cloud map ---------- */
   function friendsToMap() {
     var m = {};
@@ -449,8 +453,13 @@
 
     if (isFounder(acc.users[key].u)) {
       data.profile.founder = true;
-      var minXp = totalToReach(MAX_LEVEL);
-      if (data.profile.xp < minXp) data.profile.xp = minXp;
+      // 公式アカウントは Lv.72 相当から。旧 Lv.100 のデータは一度だけ下げる（コイン・所持品はそのまま）
+      if (!data.profile.founderLv72) {
+        data.profile.xp = founderXp();
+        data.profile.founderLv72 = true;
+      } else if (data.profile.xp < founderXp()) {
+        data.profile.xp = founderXp();
+      }
       if (data.profile.coins < FOUNDER_COINS) data.profile.coins = FOUNDER_COINS;
       if (data.profile.earnedCoins < FOUNDER_COINS) data.profile.earnedCoins = FOUNDER_COINS;
     }
@@ -868,7 +877,8 @@
       fresh.profile.id = id;
       if (isFounder(normUser(username))) {
         fresh.profile.founder = true;
-        fresh.profile.xp = totalToReach(MAX_LEVEL);
+        fresh.profile.xp = founderXp();
+        fresh.profile.founderLv72 = true;
       }
 
       function finish(cloudUsed) {

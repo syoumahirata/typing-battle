@@ -121,10 +121,6 @@
     }
   }
 
-  function devBadge() {
-    return '<span class="dev-badge"><span>👑</span><span class="dev-text">デベロッパ</span></span>';
-  }
-
   /** 公式認証バッジ（ui.js のものと同じデザイン） */
   function verifiedBadge() {
     return UI.verifiedBadge();
@@ -396,7 +392,7 @@
 
     if ($('hp-me-name')) {
       $('hp-me-name').innerHTML = esc(Store.profile.name) +
-        (Store.isFounder(Store.currentUser) ? ' ' + verifiedBadge() + ' ' + devBadge() : '');
+        (Store.isFounder(Store.currentUser) ? ' ' + verifiedBadge() : '');
     }
     if ($('hp-me-avatar')) $('hp-me-avatar').innerHTML = Icon.html(Store.equippedIcon(), Store.profile.name);
     if ($('hp-foe-avatar')) {
@@ -409,7 +405,7 @@
     if ($('hp-me-lv')) $('hp-me-lv').textContent = 'Lv.' + Store.levelInfo(Store.profile.xp).level;
     if ($('hp-foe-name')) {
       $('hp-foe-name').innerHTML = esc(G.opponent.name || 'RIVAL') +
-        (G.opponent.dev ? ' ' + verifiedBadge() + ' ' + devBadge() : '');
+        (G.opponent.dev ? ' ' + verifiedBadge() : '');
     }
     if ($('hp-foe-lv')) $('hp-foe-lv').textContent = 'Lv.' + (G.opponent.level || 1);
     updateHp();

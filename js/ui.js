@@ -96,10 +96,6 @@
       }
 
       var isDev = Store.isFounder(Store.currentUser);
-      ['hdr-dev', 'hero-dev'].forEach(function (id) {
-        var el = $(id);
-        if (el) el.hidden = !isDev;
-      });
       ['me-verified', 'hero-verified'].forEach(function (id) {
         var el = $(id);
         if (el) { el.innerHTML = UI.verifiedSVG(); el.hidden = !isDev; }
@@ -381,11 +377,36 @@
       return panel;
     },
 
-    /** ガチャの演出 → 結果モーダル */
+    /** ガチャの確認ポップアップ（ここではコインを減らさない） */
     runGacha: function (typeId, count) {
       var def = Gacha.find(typeId);
       if (!def) return;
       var n = count === 5 ? 5 : 1;
+      var cost = n === 5 ? def.multi : def.unit;
+      var coins = Math.round(Store.profile.coins || 0);
+      if (coins < cost) {
+        UI.toast('コインが足りません（あと ' + (cost - coins).toLocaleString() + ' 🪙）');
+        return;
+      }
+
+      UI.modal({
+        title: '🎰 ' + def.name,
+        html: '<p class="gacha-confirm">' + esc(def.name) + 'を' + (n === 5 ? '5連' : '1回') +
+            '（<b>' + cost.toLocaleString() + ' 🪙</b>）引きますか？</p>' +
+          '<p class="muted tiny gacha-confirm-sub">所持コイン ' + coins.toLocaleString() + ' 🪙 → ' +
+            (coins - cost).toLocaleString() + ' 🪙' +
+            (def.kind === 'gear'
+              ? '（装備は当たるたびに残り使用回数 +' + Gear.USES_PER_BUY + '回）'
+              : '（所持済みは ' + def.refund.toLocaleString() + ' 🪙 還元）') + '</p>',
+        actions: [
+          { label: '引く！', cls: 'btn-primary', onClick: function () { UI._rollGacha(def, n); } },
+          { label: 'キャンセル' }
+        ]
+      });
+    },
+
+    /** 抽選中の演出 → 結果モーダル */
+    _rollGacha: function (def, n) {
       var cost = n === 5 ? def.multi : def.unit;
       var coins = Math.round(Store.profile.coins || 0);
       if (coins < cost) {
@@ -653,7 +674,6 @@
       if ($('rank-lv')) $('rank-lv').textContent = 'Lv.' + lv.level;
       if ($('rank-xp')) $('rank-xp').textContent = p.xp.toLocaleString() + ' XP';
       if ($('rank-best')) $('rank-best').textContent = 'BEST ' + (p.bestWpm || 0) + ' WPM';
-      if ($('rank-founder')) $('rank-founder').hidden = !Store.isFounder(Store.currentUser);
       if ($('rank-verified')) {
         $('rank-verified').innerHTML = UI.verifiedSVG();
         $('rank-verified').hidden = !Store.isFounder(Store.currentUser);
@@ -683,7 +703,7 @@
           '<span class="rk-avatar">' + Icon.html(r.icon || Icon.DEFAULT, r.name) + '</span>' +
           '<span class="rk-main"><span class="rk-name">' + esc(r.name) +
           (r.me ? ' <small style="color:var(--violet-2)">YOU</small>' : '') +
-          (r.isDev ? ' ' + UI.verifiedBadge() + ' <span class="dev-badge"><span>👑</span><span class="dev-text">デベロッパ</span></span>' : '') +
+          (r.isDev ? ' ' + UI.verifiedBadge() : '') +
           (r.title ? ' ' + Title.html(r.title, r.titleSong) : '') +
           '</span>' +
           '<span class="rk-meta">Lv.' + r.level + ' · ' + (r.me ? '@' + esc(Store.accountName() || r.id) : (r.user ? '@' + esc(r.user) : esc(r.id))) + (r.wpm ? ' · BEST ' + r.wpm + ' WPM' : '') + '</span></span>' +
@@ -756,7 +776,7 @@
           '<span class="rk-avatar">' + Icon.html(r.icon || Icon.DEFAULT, r.name) + '</span>' +
           '<span class="rk-main"><span class="rk-name">' + esc(r.name) +
           (me ? ' <small style="color:var(--violet-2)">YOU</small>' : '') +
-          (Store.isFounder(r.user) ? ' ' + UI.verifiedBadge() + ' <span class="dev-badge"><span>👑</span><span class="dev-text">デベロッパ</span></span>' : '') +
+          (Store.isFounder(r.user) ? ' ' + UI.verifiedBadge() : '') +
           '</span>' +
           '<span class="rk-meta">Lv.' + r.level + ' · @' + esc(r.user) + '</span></span>' +
           '<span class="rk-xp">' + Number(r.xp).toLocaleString() + ' XP</span>';

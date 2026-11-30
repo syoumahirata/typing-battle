@@ -124,13 +124,6 @@ main{width:min(1060px,100% - 32px);margin:0 auto;flex:1;padding-bottom:40px}
   background:rgba(124,92,255,.25);border:1px solid rgba(124,92,255,.4);color:#fff;
 }
 .hero-lv.is-max{background:linear-gradient(135deg,var(--yellow),#ff9f43);border-color:transparent;color:#3a2400;font-weight:800}
-.dev-badge{
-  display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:7px;
-  font-size:10px;font-weight:800;letter-spacing:.05em;white-space:nowrap;
-  background:linear-gradient(135deg,#ffd166,#ff9f43);color:#3a2400;
-  box-shadow:0 6px 18px -9px rgba(255,209,102,.95);vertical-align:middle;
-}
-.dev-badge span:first-child{font-size:11px}
 /* 公式認証バッジ（青・オリジナルSVG） */
 .vf-badge{
   display:inline-flex;align-items:center;justify-content:center;
@@ -560,7 +553,6 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
   .me-info{display:none}
   .me-chip{padding:5px}
   .logout-btn{padding:0 9px;font-size:10px;height:36px}
-  .dev-badge .dev-text{display:none}
   .topbar{padding:12px 0 6px}
 }
 @media (prefers-reduced-motion:reduce){
@@ -883,3 +875,8 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
 .gr-item-price{font-family:var(--mono);font-size:10px;color:var(--ink-mute);min-width:78px;text-align:right;padding-right:2px}
 .gr-item-pct{font-family:var(--mono);font-size:11px;font-weight:700;color:var(--ink);min-width:52px;text-align:right}
 @media (max-width:900px){ .gacha-grid{grid-template-columns:1fr} }
+
+/* ガチャの確認ポップアップ */
+.gacha-confirm{font-size:14.5px;font-weight:800;line-height:1.7;color:var(--ink)}
+.gacha-confirm b{color:var(--yellow);font-family:var(--mono);font-size:16px}
+.gacha-confirm-sub{margin-top:8px;line-height:1.7}
