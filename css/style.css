@@ -416,8 +416,8 @@ main{width:min(1060px,100% - 32px);margin:0 auto;flex:1;padding-bottom:40px}
 }
 .rank-row.is-me .rk-avatar{background:linear-gradient(135deg,var(--violet),#3b1d9e);color:#fff}
 .rk-main{flex:1;min-width:0}
-.rk-name{font-size:13.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.rk-meta{font-size:10.5px;color:var(--ink-mute);font-family:var(--mono)}
+.rk-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13.5px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rk-meta{display:block;margin-top:3px;font-size:10.5px;color:var(--ink-mute);font-family:var(--mono)}
 .rk-xp{font-family:var(--mono);font-size:13px;font-weight:700;color:var(--violet-2)}
 .rk-del{font-size:11px;color:var(--ink-mute);padding:5px 8px;border-radius:8px}
 .rk-del:hover{color:var(--red);background:rgba(255,77,109,.1)}
