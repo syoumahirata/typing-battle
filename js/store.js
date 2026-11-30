@@ -698,7 +698,7 @@
       var minXp = totalToReach(MAX_LEVEL);
       if (data.profile.xp < minXp) data.profile.xp = minXp;
     }
-    sessionName = key;
+    setSession(key);   // ← リロード後もログイン状態を保つ
     save();
   }
 

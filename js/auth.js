@@ -112,7 +112,7 @@
           if (global.UI && UI.modal) {
             UI.modal({
               title: 'ログアウトしますか？',
-              html: '<p>スコアとフレンドはこのブラウザに保存されたままです。次回は同じユーザー名とパスワードでログインできます。</p>',
+              html: '<p>スコアとフレンドはクラウド（Firebase）に保存されています。次回は同じユーザー名とパスワードで、どの端末からでもログインできます。</p>',
               actions: [
                 { label: 'ログアウト', cls: 'btn-primary', onClick: doLogout },
                 { label: 'キャンセル' }
