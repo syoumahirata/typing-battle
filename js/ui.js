@@ -436,7 +436,9 @@
         return '<span class="ic-thumb gr-ic">' + Icon.html(x.id, Store.profile.name) + '</span>';
       }
       if (x.kind === 'title') {
-        return Title.html(x.id, Store.favoriteSong());
+        var t = Title.find(x.id);
+        var tone = t && t.variant && t.variant !== 'normal' ? ' is-' + t.variant : '';
+        return '<span class="gr-emoji tag-tone' + tone + '">🏷</span>';
       }
       var f = Gear.findAny(x.id);
       return '<span class="gr-emoji">' + (f ? esc(f.item.icon) : '⚔️') + '</span>';
