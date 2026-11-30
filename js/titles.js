@@ -36,8 +36,10 @@
     { id: 't_kiroku', name: '記録更新中', price: 1000, variant: 'normal' },
     { id: 't_densetsu', name: '伝説のはじまり', price: 1000, variant: 'normal' },
 
-    /* ---- 好きな曲は〇〇（曲名はあとから変更可） ---- */
-    { id: 't_song', name: '好きな曲は', price: 3000, variant: 'song', song: true },
+    /* ---- 好きな曲は〇〇（3色・曲名はあとから変更可） ---- */
+    { id: 't_song_green', name: '好きな曲は', price: 2000, variant: 'green', song: true },
+    { id: 't_song_red', name: '好きな曲は', price: 4000, variant: 'red', song: true },
+    { id: 't_song_gold', name: '好きな曲は', price: 10000, variant: 'gold', song: true },
 
     /* ---- 生粋のミセスファン（3色別売り） ---- */
     { id: 't_mrs_green', name: '生粋のミセスファン', price: 3000, variant: 'green' },
