@@ -652,7 +652,7 @@
         Gacha.sortedEntries(def).filter(function (e) { return e.rarity === t.rarity; }).forEach(function (e) {
           html += '<div class="gr-item"><span class="gr-item-name">' + esc(e.name) + '</span>' +
             '<span class="gr-item-price">' + e.price.toLocaleString() + '🪙</span>' +
-            '<span class="gr-item-pct">' + Gacha.pct(e.w).toFixed(1) + '%</span></div>';
+            '<span class="gr-item-pct">' + Gacha.pct(e).toFixed(1) + '%</span></div>';
         });
         html += '</div>';
       });

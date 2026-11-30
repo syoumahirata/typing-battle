@@ -215,6 +215,10 @@
 
   function defaultIcons() { return [Icon.DEFAULT]; }
 
+  /* 廃止したアイコン（無印の大森元貴）は緑背景版へ引き継ぐ */
+  var RETIRED_ICONS = { 'ic_omori': 'ic_omori_green' };
+  function iconId(id) { return RETIRED_ICONS[id] || id; }
+
   /* 着せ替えテーマ：標準は無料で最初から所持 */
   function defaultThemes() { return [global.Theme ? Theme.DEFAULT : 'cyber']; }
   function themeOk(id) { return !!(global.Theme && Theme.find(id)); }
@@ -386,7 +390,7 @@
       earnedCoins: p.earnedCoins || 0,
       ownedGear: p.owned || [],
       equipped: Object.assign({}, p.equipped || Gear.DEFAULTS, { icon: equippedIcon() }),
-      ownedIcons: p.ownedIcons || defaultIcons(),
+      ownedIcons: ownedIcons(),
       equippedIcon: equippedIcon(),
       iconUpdatedAt: p.iconUpdatedAt || 0,
       ownedTitles: p.ownedTitles || [],
@@ -463,6 +467,10 @@
 
     // 旧データ移行（アイコン）
     if (!Array.isArray(data.profile.ownedIcons) || !data.profile.ownedIcons.length) data.profile.ownedIcons = defaultIcons();
+    // 廃止した無印の大森元貴(ic_omori)を持っていたら緑背景版へ引き継ぐ
+    data.profile.ownedIcons = data.profile.ownedIcons.map(iconId).filter(function (id, i, a) { return a.indexOf(id) === i; });
+    data.profile.equippedIcon = iconId(data.profile.equippedIcon);
+    if (data.profile.equipped && !data.profile.equipped.icon) data.profile.equipped.icon = data.profile.equippedIcon;
     if (data.profile.ownedIcons.indexOf(Icon.DEFAULT) < 0) data.profile.ownedIcons.unshift(Icon.DEFAULT);
     if (!Icon.find(data.profile.equippedIcon)) {
       var legacyIcon = data.profile.equipped && data.profile.equipped.icon;
@@ -802,7 +810,7 @@
       if (c.equipped && typeof c.equipped === 'object') {
         p.equipped = Object.assign({}, Gear.DEFAULTS, safeEquipped(c.equipped));
       }
-      if (c.equippedIcon !== undefined) p.equippedIcon = Icon.find(c.equippedIcon) ? c.equippedIcon : Icon.DEFAULT;
+      if (c.equippedIcon !== undefined) p.equippedIcon = Icon.find(iconId(c.equippedIcon)) ? iconId(c.equippedIcon) : Icon.DEFAULT;
       if (c.equippedTitle !== undefined) p.equippedTitle = Title.find(c.equippedTitle) ? c.equippedTitle : '';
       changed = true;
     }
@@ -838,7 +846,8 @@
     if (Array.isArray(c.ownedIcons)) {
       if (!Array.isArray(p.ownedIcons) || !p.ownedIcons.length) p.ownedIcons = defaultIcons();
       c.ownedIcons.forEach(function (id) {
-        if (Icon.find(id) && p.ownedIcons.indexOf(id) < 0) { p.ownedIcons.push(id); changed = true; }
+        var iid = iconId(id);
+        if (Icon.find(iid) && p.ownedIcons.indexOf(iid) < 0) { p.ownedIcons.push(iid); changed = true; }
       });
     }
     if (Array.isArray(c.ownedTitles)) {
@@ -974,8 +983,8 @@
         f.isDev = !!c.isDev;
         // 公式認証バッジをフレンドにも反映（未設定のままにすると青にフォールバックする）
         if (typeof c.verifiedBadge === 'string') f.verifiedBadge = c.verifiedBadge;
-        f.icon = Icon.find(c.equippedIcon) ? c.equippedIcon
-          : (Icon.find(c.equipped && c.equipped.icon) ? c.equipped.icon : Icon.DEFAULT);
+        f.icon = Icon.find(iconId(c.equippedIcon)) ? iconId(c.equippedIcon)
+          : (Icon.find(iconId(c.equipped && c.equipped.icon)) ? iconId(c.equipped.icon) : Icon.DEFAULT);
         if (c.equippedTitle !== undefined) {
           f.title = Title.find(c.equippedTitle) ? c.equippedTitle : '';
           f.titleSong = String(c.favoriteSong || '').slice(0, 24);
@@ -1018,7 +1027,7 @@
         wpm: c.bestWpm || 0,
         isDev: !!c.isDev,
         verifiedBadge: String(c.verifiedBadge || ''),
-        icon: c.equippedIcon || (c.equipped && c.equipped.icon) || Icon.DEFAULT,
+        icon: iconId(c.equippedIcon || (c.equipped && c.equipped.icon) || Icon.DEFAULT),
         title: c.equippedTitle || '',
         titleSong: c.favoriteSong || '',
         source: 'cloud'
@@ -1182,7 +1191,8 @@
     if (Array.isArray(crec.ownedIcons)) {
       if (!Array.isArray(local.profile.ownedIcons) || !local.profile.ownedIcons.length) local.profile.ownedIcons = defaultIcons();
       crec.ownedIcons.forEach(function (id) {
-        if (Icon.find(id) && local.profile.ownedIcons.indexOf(id) < 0) local.profile.ownedIcons.push(id);
+        var iid = iconId(id);
+        if (Icon.find(iid) && local.profile.ownedIcons.indexOf(iid) < 0) local.profile.ownedIcons.push(iid);
       });
     }
     var cIcon = crec.equippedIcon || (crec.equipped && crec.equipped.icon) || '';
@@ -1565,9 +1575,12 @@
         if (g.coinType === 'earned') p.earnedCoins = Math.round((p.earnedCoins || 0) + g.coins);
         coinsGained += g.coins;
       }
-      if (g.iconId && Icon.find(g.iconId) && p.ownedIcons.indexOf(g.iconId) < 0) {
-        p.ownedIcons.push(g.iconId);
-        items.push('🎨 ' + Icon.find(g.iconId).name);
+      if (g.iconId) {
+        var gotIcon = iconId(g.iconId);
+        if (Icon.find(gotIcon) && p.ownedIcons.indexOf(gotIcon) < 0) {
+          p.ownedIcons.push(gotIcon);
+          items.push('🎨 ' + Icon.find(gotIcon).name);
+        }
       }
       if (g.titleId && Title.find(g.titleId) && p.ownedTitles.indexOf(g.titleId) < 0) {
         p.ownedTitles.push(g.titleId);
@@ -1990,21 +2003,26 @@
   /* ---------------- icons ---------------- */
   function ownedIcons() {
     var arr = (data && data.profile && data.profile.ownedIcons) || [];
-    if (arr.indexOf(Icon.DEFAULT) < 0) arr = [Icon.DEFAULT].concat(arr);
-    return arr.filter(function (id) { return !!Icon.find(id); });
+    var out = [];
+    arr.map(iconId).forEach(function (id) {
+      if (out.indexOf(id) < 0) out.push(id);   // 廃止アイコンの引き継ぎで重複しないように
+    });
+    if (out.indexOf(Icon.DEFAULT) < 0) out = [Icon.DEFAULT].concat(out);
+    return out.filter(function (id) { return !!Icon.find(id); });
   }
 
-  function ownsIcon(id) { return ownedIcons().indexOf(id) >= 0; }
+  function ownsIcon(id) { return ownedIcons().indexOf(iconId(id)) >= 0; }
 
   function equippedIcon() {
     var p = data && data.profile;
-    var id = p && (p.equippedIcon || (p.equipped && p.equipped.icon));
+    var id = iconId(p && (p.equippedIcon || (p.equipped && p.equipped.icon)));
     return Icon.find(id) ? id : Icon.DEFAULT;
   }
 
   function buyIcon(id) {
     var it = Icon.find(id);
     if (!it) return { ok: false, error: 'アイコンが見つかりません' };
+    if (it.retired) return { ok: false, error: 'このアイコンは販売を終了しました' };
     if (ownsIcon(id)) return { ok: false, error: 'すでに持っています' };
     if (!Array.isArray(data.profile.ownedIcons)) data.profile.ownedIcons = defaultIcons();
     if (!it.price) {
@@ -2024,6 +2042,7 @@
   }
 
   function equipIcon(id) {
+    id = iconId(id);
     var it = Icon.find(id);
     if (!it) return { ok: false, error: 'アイコンが見つかりません' };
     if (!ownsIcon(id)) return { ok: false, error: 'まだ持っていません' };

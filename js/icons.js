@@ -98,6 +98,9 @@
     /* ---------- ボーカル＆ギター（背景色ちがい／マイク・ギター） ---------- */
     {
       id: 'ic_omori', name: '大森元貴', sub: 'ボーカル＆ギター・ミセスカラー', price: 10000, playOnly: true,
+      /* 無印の大森元貴は廃止（ショップ・ガチャ・プレゼントの選択肢から外す）。
+         すでに所持・装備していた人は緑背景版へ安全に引き継ぐ（store.js の iconId） */
+      retired: true,
       svg: function (name, u) { return omoriSVG(u, '#07352a', '#2fbf87'); }
     },
     {
@@ -261,7 +264,8 @@
 
   var DEFAULT_ICON = 'ic_initial';
 
-  function list() { return ICONS.slice(); }
+  /* 販売・抽選に出すアイコン（retired は除外。find では従来どおり解決できる） */
+  function list() { return ICONS.filter(function (it) { return !it.retired; }); }
   function find(id) { return byId[id] || null; }
   function nameOf(id) { var it = find(id); return it ? it.name : ''; }
 
@@ -278,6 +282,6 @@
     find: find,
     nameOf: nameOf,
     html: html,
-    ids: function () { return ICONS.map(function (it) { return it.id; }); }
+    ids: function () { return list().map(function (it) { return it.id; }); }
   };
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -28,13 +28,13 @@
       kind: 'icon',
       name: 'アイコンガチャ',
       icon: '🎨',
-      desc: 'ショップの有料アイコン11種から1つ。大森元貴（金）12,000コインも狙えます。',
+      desc: 'ショップの有料アイコン10種から1つ。大森元貴（金）12,000コインも狙えます。',
       unit: 500,        // 1回
       multi: 2250,      // 5連（1回×5 = 2,500 より 250 お得）
       refundRate: 0.35, // 所持済み（重複）のとき 1回料金の35%を還元
       pool: [
         { id: 'ic_omori_gold',  w: 8,   rarity: 'SSR' },  // 12,000
-        { id: 'ic_omori',       w: 12,  rarity: 'SSR' },  // 10,000
+        /* 無印の大森元貴（10,000）は廃止 → プールから外し、割合は全体で再正規化 */
         { id: 'ic_fujisawa',    w: 20,  rarity: 'SR'  },  //  7,500
         { id: 'ic_wakai',       w: 20,  rarity: 'SR'  },  //  7,500
         { id: 'ic_omori_red',   w: 25,  rarity: 'SR'  },  //  6,000
@@ -179,14 +179,18 @@
   }
 
   /* ---------- 提供割合（確率一覧） ---------- */
-  function pct(w) { return w / 10; }
+  /** 表示用の割合（%）。エントリを渡すと正規化後の値、重みを渡すと 1/10 */
+  function pct(e) {
+    if (e && typeof e === 'object') return (Number(e.p) || 0) * 100;
+    return (Number(e) || 0) / 10;
+  }
 
   function tierRows(def) {
     var map = {};
     def.entries.forEach(function (e) {
       if (!map[e.rarity]) map[e.rarity] = { rarity: e.rarity, count: 0, percent: 0, prices: [] };
       map[e.rarity].count += 1;
-      map[e.rarity].percent += pct(e.w);
+      map[e.rarity].percent += pct(e);
       map[e.rarity].prices.push(e.price);
     });
     var rows = [];
