@@ -108,6 +108,10 @@
     }
   }
 
+  function devBadge() {
+    return '<span class="dev-badge"><span>👑</span><span class="dev-text">デベロッパ</span></span>';
+  }
+
   function setStats() {
     var wpm = G.elapsed > 0.2 ? (G.keys / 5) / (G.elapsed / 60) : 0;
     var acc = (G.keys + G.miss) > 0 ? (G.keys / (G.keys + G.miss)) * 100 : 100;
@@ -352,9 +356,15 @@
     document.body.classList.add('mode-battle');
     document.body.classList.remove('mode-solo');
 
-    if ($('hp-me-name')) $('hp-me-name').textContent = Store.profile.name;
+    if ($('hp-me-name')) {
+      $('hp-me-name').innerHTML = esc(Store.profile.name) +
+        (Store.isFounder(Store.currentUser) ? ' ' + devBadge() : '');
+    }
     if ($('hp-me-lv')) $('hp-me-lv').textContent = 'Lv.' + Store.levelInfo(Store.profile.xp).level;
-    if ($('hp-foe-name')) $('hp-foe-name').textContent = G.opponent.name || 'RIVAL';
+    if ($('hp-foe-name')) {
+      $('hp-foe-name').innerHTML = esc(G.opponent.name || 'RIVAL') +
+        (G.opponent.dev ? ' ' + devBadge() : '');
+    }
     if ($('hp-foe-lv')) $('hp-foe-lv').textContent = 'Lv.' + (G.opponent.level || 1);
     updateHp();
 

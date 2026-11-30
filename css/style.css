@@ -31,10 +31,9 @@ body{
   margin:0;
   font-family:var(--font);
   color:var(--ink);
-  background:radial-gradient(1200px 700px at 15% -10%,#221a55 0%,transparent 60%),
-             radial-gradient(900px 600px at 100% 0%,#0b2a3a 0%,transparent 55%),
-             linear-gradient(180deg,var(--bg-2) 0%,var(--bg) 60%,#07060f 100%);
+  background:#07060f;
   min-height:100vh;
+  min-height:100dvh;
   overflow-x:hidden;
   -webkit-font-smoothing:antialiased;
 }
@@ -44,7 +43,16 @@ h1,h2,h3,p{margin:0}
 ul{margin:0;padding-left:1.1em}
 
 /* ---------- background decor ---------- */
-.bg{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+.bg{
+  position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;
+  /* 画面全体を1枚で覆う（スクロールしても継ぎ目・横線が出ない） */
+  background:
+    radial-gradient(1200px 700px at 15% -10%,#221a55 0%,rgba(34,26,85,0) 62%),
+    radial-gradient(900px 600px at 100% 0%,#0b2a3a 0%,rgba(11,42,58,0) 58%),
+    linear-gradient(180deg,#12102a 0%,#0b0a1a 58%,#07060f 100%);
+  background-repeat:no-repeat;
+  background-size:cover;
+}
 .orb{position:absolute;border-radius:50%;filter:blur(70px);opacity:.5}
 .orc,.orb-1{width:520px;height:520px;background:linear-gradient(135deg,#7c5cff,#3b1d9e);top:-180px;left:-120px;animation:float1 18s ease-in-out infinite}
 .orb-2{width:420px;height:420px;background:linear-gradient(135deg,#0ea5e9,#155e75);bottom:-160px;right:-120px;opacity:.35;animation:float2 22s ease-in-out infinite}
@@ -61,7 +69,7 @@ ul{margin:0;padding-left:1.1em}
 @keyframes float2{0%,100%{transform:translate(0,0)}50%{transform:translate(-50px,-30px)}}
 
 /* ---------- layout ---------- */
-#app{position:relative;z-index:1;display:flex;flex-direction:column;min-height:100vh}
+#app{position:relative;z-index:1;display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
 main{width:min(1060px,100% - 32px);margin:0 auto;flex:1;padding-bottom:40px}
 
 /* ---------- topbar ---------- */
@@ -115,7 +123,13 @@ main{width:min(1060px,100% - 32px);margin:0 auto;flex:1;padding-bottom:40px}
   background:rgba(124,92,255,.25);border:1px solid rgba(124,92,255,.4);color:#fff;
 }
 .hero-lv.is-max{background:linear-gradient(135deg,var(--yellow),#ff9f43);border-color:transparent;color:#3a2400;font-weight:800}
-.founder-tag{color:var(--yellow);font-weight:700}
+.dev-badge{
+  display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:7px;
+  font-size:10px;font-weight:800;letter-spacing:.05em;white-space:nowrap;
+  background:linear-gradient(135deg,#ffd166,#ff9f43);color:#3a2400;
+  box-shadow:0 6px 18px -9px rgba(255,209,102,.95);vertical-align:middle;
+}
+.dev-badge span:first-child{font-size:11px}
 .hero h1{font-size:clamp(28px,5.4vw,48px);line-height:1.18;letter-spacing:-.01em;font-weight:800}
 .hero h1 em{
   font-style:normal;
@@ -177,12 +191,7 @@ main{width:min(1060px,100% - 32px);margin:0 auto;flex:1;padding-bottom:40px}
   background:linear-gradient(135deg,rgba(124,92,255,.9),rgba(76,45,190,.9));
   color:#fff;border-color:transparent;box-shadow:0 10px 24px -12px var(--violet);
 }
-.home-foot{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
-.howto{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:22px}
-.how{padding:16px 16px 14px;border-radius:16px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
-.how-n{font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:var(--violet-2)}
-.how b{display:block;font-size:13.5px;margin:6px 0 5px}
-.how p{margin:0;font-size:11.5px;line-height:1.75;color:var(--ink-mute)}
+.home-foot{display:none}
 .tip{font-size:11.5px;color:var(--ink-mute);line-height:1.8;border-left:2px solid rgba(124,92,255,.5);padding-left:12px}
 .tip b{color:var(--ink-dim);margin-right:6px}
 
@@ -519,6 +528,7 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
   .me-info{display:none}
   .me-chip{padding:5px}
   .logout-btn{padding:0 9px;font-size:10px;height:36px}
+  .dev-badge .dev-text{display:none}
   .topbar{padding:12px 0 6px}
 }
 @media (prefers-reduced-motion:reduce){

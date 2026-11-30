@@ -64,6 +64,7 @@
     </button>
     <div class="topbar-right">
       <button id="btn-sound" class="icon-btn" title="サウンド ON/OFF" aria-label="サウンド切替">🔊</button>
+      <span class="dev-badge" id="hdr-dev" hidden><span>👑</span><span class="dev-text">デベロッパ</span></span>
       <button id="btn-logout" class="logout-btn" title="ログアウト">ログアウト</button>
       <button id="btn-me" class="me-chip" aria-label="プロフィール">
         <span class="me-avatar" id="me-avatar">？</span>
@@ -79,7 +80,7 @@
     <!-- ================= HOME ================= -->
     <section class="screen is-active" id="screen-home">
       <div class="hero">
-        <p class="hero-kicker">ROMAJI TYPING BATTLE <span class="hero-lv" id="hero-lv">Lv.1</span></p>
+        <p class="hero-kicker">ROMAJI TYPING BATTLE <span class="hero-lv" id="hero-lv">Lv.1</span> <span class="dev-badge" id="hero-dev" hidden><span>👑</span><span class="dev-text">デベロッパ</span></span></p>
         <h1>打って、削って、<em>勝ち抜け。</em></h1>
         <p class="hero-lead">日本語ローマ字OK（し=si/shi、つ=tsu/tu…）。ルームコードで友達とリアルタイム対戦。ひとりでもポイントを稼いでフレンドと競える。</p>
       </div>
@@ -111,17 +112,6 @@
           <span class="muted" id="genre-note">対戦・練習の両方に反映されます</span>
         </div>
         <div class="chips" id="genre-chips"></div>
-      </div>
-
-      <div class="home-foot">
-        <div class="tip"><b>ヒント</b> スマホでもプレイ可能。キーボードが出ないときは画面下の入力バーをタップ。</div>
-        <div class="tip"><b>通信</b> 別端末同士はP2P（WebRTC）、同じブラウザの別タブはローカル通信でつながります。</div>
-      </div>
-
-      <div class="howto">
-        <div class="how"><span class="how-n">01</span><b>ログイン</b><p>ユーザー名とパスワードだけでOK。ポイントやフレンドはユーザーごとに保存。</p></div>
-        <div class="how"><span class="how-n">02</span><b>ルームコードで対戦</b><p>5文字のコードを友達に伝えて、3・2・1で同時スタート。</p></div>
-        <div class="how"><span class="how-n">03</span><b>XPを稼いでランキング</b><p>ひとり練習でレベルアップ。フレンドとスコアを競おう。</p></div>
       </div>
     </section>
 
@@ -262,7 +252,7 @@
               <span id="rank-lv">Lv.1</span>
               <span id="rank-xp">0 XP</span>
               <span id="rank-best">BEST 0 WPM</span>
-              <span id="rank-founder" class="founder-tag" hidden>👑 FOUNDER</span>
+              <span id="rank-founder" class="dev-badge" hidden><span>👑</span><span class="dev-text">デベロッパ</span></span>
             </div>
             <div class="lv-bar"><span id="rank-lvbar"></span></div>
           </div>

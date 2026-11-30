@@ -55,6 +55,12 @@
         $('hero-lv').classList.toggle('is-max', !!lv.max);
       }
 
+      var isDev = Store.isFounder(Store.currentUser);
+      ['hdr-dev', 'hero-dev'].forEach(function (id) {
+        var el = $(id);
+        if (el) el.hidden = !isDev;
+      });
+
       var soundBtn = $('btn-sound');
       if (soundBtn) {
         var muted = Store.settings.muted;
@@ -116,7 +122,10 @@
         row.innerHTML =
           '<span class="rk-pos">' + medal + '</span>' +
           '<span class="rk-avatar">' + esc((r.name || '？').charAt(0)) + '</span>' +
-          '<span class="rk-main"><span class="rk-name">' + esc(r.name) + (r.me ? ' <small style="color:var(--violet-2)">YOU</small>' : '') + '</span>' +
+          '<span class="rk-main"><span class="rk-name">' + esc(r.name) +
+          (r.me ? ' <small style="color:var(--violet-2)">YOU</small>' : '') +
+          (r.me && Store.isFounder(Store.currentUser) ? ' <span class="dev-badge"><span>👑</span><span class="dev-text">デベロッパ</span></span>' : '') +
+          '</span>' +
           '<span class="rk-meta">Lv.' + r.level + ' · ' + esc(r.id) + (r.wpm ? ' · BEST ' + r.wpm + ' WPM' : '') + '</span></span>' +
           '<span class="rk-xp">' + Number(r.xp).toLocaleString() + ' XP</span>';
         if (!r.me) {

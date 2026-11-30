@@ -311,6 +311,7 @@
       name: p.name,
       level: Store.levelInfo(p.xp).level,
       xp: p.xp,
+      dev: Store.isFounder(Store.currentUser),
       card: Store.selfCard()
     });
   }
@@ -323,6 +324,7 @@
         name: m.name || 'RIVAL',
         level: m.level || 1,
         xp: m.xp || 0,
+        dev: !!m.dev,
         card: m.card || null
       };
       if (!battle.helloSent) sendHello();
@@ -359,10 +361,6 @@
     document.body.classList.add('mode-battle');
     document.body.classList.remove('mode-solo');
     UI.go('play');
-    if ($('battle-head')) {
-      if ($('hp-me-name')) $('hp-me-name').textContent = Store.profile.name;
-      if ($('hp-foe-name')) $('hp-foe-name').textContent = (battle.opponent && battle.opponent.name) || 'RIVAL';
-    }
     UI.countdown(function () {
       if (UI.screen !== 'play') return;
       Game.startBattle({
