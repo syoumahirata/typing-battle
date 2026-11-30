@@ -52,6 +52,7 @@
     },
 
     init: function () {
+      if (global.Theme) Theme.apply(Store.equippedTheme());
       this.renderHeader();
       this.renderGenres();
       this.renderRanking();
@@ -60,6 +61,7 @@
 
       // クラウド同期でバッジ・所持品・コインが変わったら描き直す
       document.addEventListener('tb:profile', function () {
+        if (global.Theme) Theme.apply(Store.equippedTheme());
         UI.renderHeader();
         UI.refreshBadges();
         if (UI.screen === 'ranking') UI.renderRanking();
@@ -244,6 +246,7 @@
       var owned = p.owned || [];
       host.innerHTML = '';
 
+      host.appendChild(this.buildThemePanel());
       host.appendChild(this.buildGachaPanel());
       host.appendChild(this.buildIconPanel());
       host.appendChild(this.buildTitlePanel());
@@ -329,6 +332,23 @@
         });
       });
 
+      Array.prototype.forEach.call(host.querySelectorAll('[data-theme-pick]'), function (b) {
+        b.addEventListener('click', function () {
+          var id = b.getAttribute('data-theme-pick');
+          var t = global.Theme ? Theme.find(id) : null;
+          if (!t) return;
+          var has = Store.ownsTheme(id);
+          var r = has ? Store.equipTheme(id) : Store.buyTheme(id);
+          if (r.ok && !has) r = Store.equipTheme(id);
+          if (!r.ok) { UI.toast(r.error); return; }
+          Theme.apply(Store.equippedTheme());
+          Sfx.play('join');
+          UI.toast(has ? '着せ替えました：' + t.emoji + ' ' + t.name : '購入して着せ替えました：' + t.emoji + ' ' + t.name);
+          UI.renderShop();
+          UI.renderHeader();
+        });
+      });
+
       Array.prototype.forEach.call(host.querySelectorAll('[data-icon]'), function (b) {
         b.addEventListener('click', function () {
           var id = b.getAttribute('data-icon');
@@ -371,6 +391,53 @@
           UI.renderHeader();
         });
       });
+    },
+
+    /* ---------- 🎨 着せ替えテーマ（ショップ内） ---------- */
+    buildThemePanel: function () {
+      if (!global.Theme) return document.createElement('div');
+      var p = Store.profile;
+      var owned = Store.ownedThemes();
+      var cur = Store.equippedTheme();
+      var panel = document.createElement('div');
+      panel.className = 'panel shop-panel theme-panel';
+
+      var html = '<div class="panel-head"><h2>🎨 着せ替えテーマ</h2>' +
+        '<span class="muted tiny">背景・カード・ボタン・タイピング画面まで一気に変わります。買ったテーマは何度でも無料で着せ替えOK（別の端末でも引き継がれます）</span></div>' +
+        '<div class="theme-grid">';
+
+      Theme.list().forEach(function (t) {
+        var has = owned.indexOf(t.id) >= 0;
+        var on = cur === t.id;
+        var btn;
+        if (on) {
+          btn = '<button class="btn btn-sm gear-btn is-on" disabled>着せ替え中</button>';
+        } else if (has) {
+          btn = '<button class="btn btn-sm btn-ghost gear-btn" data-theme-pick="' + t.id + '">着せ替える</button>';
+        } else {
+          var afford = (p.coins || 0) >= t.price;
+          btn = '<button class="btn btn-sm btn-primary gear-btn" data-theme-pick="' + t.id + '"' +
+            (afford ? '' : ' disabled') + '>🪙 ' + t.price.toLocaleString() + '</button>';
+        }
+
+        var priceNote = has
+          ? '<span class="th-price">' + (t.price ? '所持済み・🪙 ' + t.price.toLocaleString() : '標準・無料') + '</span>'
+          : '<span class="th-price">🪙 ' + t.price.toLocaleString() + '</span>';
+
+        html += '<div class="theme-item' + (on ? ' is-on' : '') + '">' +
+          Theme.swatchHTML(t.id) +
+          '<span class="th-main">' +
+            '<span class="th-name">' + t.emoji + ' ' + esc(t.name) +
+              (on ? '<span class="th-now">着せ替え中</span>' : '') + '</span>' +
+            '<span class="th-desc">' + esc(t.desc) + '</span>' +
+            priceNote +
+          '</span>' +
+          '<span class="th-btns">' + btn + '</span></div>';
+      });
+
+      html += '</div>';
+      panel.innerHTML = html;
+      return panel;
     },
 
     /* ---------- ガチャ（ショップ内） ---------- */

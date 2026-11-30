@@ -215,6 +215,10 @@
 
   function defaultIcons() { return [Icon.DEFAULT]; }
 
+  /* 着せ替えテーマ：標準は無料で最初から所持 */
+  function defaultThemes() { return [global.Theme ? Theme.DEFAULT : 'cyber']; }
+  function themeOk(id) { return !!(global.Theme && Theme.find(id)); }
+
   function defaults(name) {
     return {
       v: 3,
@@ -234,6 +238,9 @@
         iconUpdatedAt: 0,
         ownedTitles: [],
         equippedTitle: '',
+        ownedThemes: defaultThemes(),
+        equippedTheme: global.Theme ? Theme.DEFAULT : 'cyber',
+        themeUpdatedAt: 0,
         favoriteSong: '',
         titleUpdatedAt: 0,
         claimedPresents: [],
@@ -377,6 +384,9 @@
       iconUpdatedAt: p.iconUpdatedAt || 0,
       ownedTitles: p.ownedTitles || [],
       equippedTitle: equippedTitle(),
+      ownedThemes: ownedThemes(),
+      equippedTheme: equippedTheme(),
+      themeUpdatedAt: p.themeUpdatedAt || 0,
       favoriteSong: p.favoriteSong || '',
       titleUpdatedAt: p.titleUpdatedAt || 0,
       gearUses: p.gearUses || {},
@@ -478,6 +488,14 @@
     if (typeof data.profile.favoriteSong !== 'string') data.profile.favoriteSong = '';
     if (typeof data.profile.titleUpdatedAt !== 'number') data.profile.titleUpdatedAt = 0;
     if (!Array.isArray(data.profile.claimedPresents)) data.profile.claimedPresents = [];
+    // 旧データ移行（着せ替えテーマ）
+    if (!Array.isArray(data.profile.ownedThemes)) data.profile.ownedThemes = defaultThemes();
+    data.profile.ownedThemes = data.profile.ownedThemes.filter(themeOk);
+    if (data.profile.ownedThemes.indexOf(defaultThemes()[0]) < 0) data.profile.ownedThemes.unshift(defaultThemes()[0]);
+    if (!themeOk(data.profile.equippedTheme) || data.profile.ownedThemes.indexOf(data.profile.equippedTheme) < 0) {
+      data.profile.equippedTheme = defaultThemes()[0];
+    }
+    if (typeof data.profile.themeUpdatedAt !== 'number') data.profile.themeUpdatedAt = 0;
     if (!data.profile.missions || typeof data.profile.missions !== 'object') data.profile.missions = freshMissionData();
     ensureMissions();
 
@@ -821,6 +839,23 @@
         if (Title.find(id) && p.ownedTitles.indexOf(id) < 0) { p.ownedTitles.push(id); changed = true; }
       });
     }
+    /* ---- 着せ替えテーマ（所持は合流、装着は新しい方を採用） ---- */
+    if (!Array.isArray(p.ownedThemes)) p.ownedThemes = defaultThemes();
+    if (Array.isArray(c.ownedThemes)) {
+      c.ownedThemes.forEach(function (id) {
+        if (themeOk(id) && p.ownedThemes.indexOf(id) < 0) { p.ownedThemes.push(id); changed = true; }
+      });
+    }
+    var cloudTheme = themeOk(c.equippedTheme) ? c.equippedTheme : '';
+    if (cloudTheme && p.ownedThemes.indexOf(cloudTheme) >= 0 && cloudTheme !== p.equippedTheme) {
+      var themeAt = Number(c.themeUpdatedAt) || 0;
+      var myThemeAt = Number(p.themeUpdatedAt) || 0;
+      if (themeAt > myThemeAt || (myThemeAt === 0 && p.equippedTheme === defaultThemes()[0])) {
+        p.equippedTheme = cloudTheme;
+        p.themeUpdatedAt = themeAt;
+        changed = true;
+      }
+    }
     var cloudTitle = Title.find(c.equippedTitle) ? c.equippedTitle : '';
     if ((Number(c.titleUpdatedAt) || 0) > (Number(p.titleUpdatedAt) || 0)) {
       p.equippedTitle = cloudTitle;
@@ -1043,6 +1078,9 @@
           iconUpdatedAt: 0,
           ownedTitles: [],
           equippedTitle: '',
+          ownedThemes: fresh.profile.ownedThemes,
+          equippedTheme: fresh.profile.equippedTheme,
+          themeUpdatedAt: 0,
           favoriteSong: '',
           titleUpdatedAt: 0,
           friends: {},
@@ -1133,6 +1171,19 @@
     if (Icon.find(cIcon) && (Number(crec.iconUpdatedAt) || 0) > (Number(local.profile.iconUpdatedAt) || 0)) {
       local.profile.equippedIcon = cIcon;
       local.profile.iconUpdatedAt = Number(crec.iconUpdatedAt) || 0;
+    }
+    /* 着せ替えテーマも別端末から引き継ぐ */
+    if (!Array.isArray(local.profile.ownedThemes)) local.profile.ownedThemes = defaultThemes();
+    if (Array.isArray(crec.ownedThemes)) {
+      crec.ownedThemes.forEach(function (id) {
+        if (themeOk(id) && local.profile.ownedThemes.indexOf(id) < 0) local.profile.ownedThemes.push(id);
+      });
+    }
+    var cTheme = themeOk(crec.equippedTheme) ? crec.equippedTheme : '';
+    if (cTheme && local.profile.ownedThemes.indexOf(cTheme) >= 0 &&
+        (Number(crec.themeUpdatedAt) || 0) >= (Number(local.profile.themeUpdatedAt) || 0)) {
+      local.profile.equippedTheme = cTheme;
+      local.profile.themeUpdatedAt = Number(crec.themeUpdatedAt) || 0;
     }
     if (!Array.isArray(local.friends)) local.friends = [];
     if (!local.settings) local.settings = { muted: false, genre: 'daily' };
@@ -1921,6 +1972,54 @@
     return { ok: true, item: it };
   }
 
+  /* ---------------- 🎨 着せ替えテーマ ---------------- */
+  function ownedThemes() {
+    var p = data && data.profile;
+    var arr = (p && Array.isArray(p.ownedThemes)) ? p.ownedThemes.slice() : [];
+    if (!global.Theme) return arr;
+    var order = Theme.list().map(function (t) { return t.id; });
+    arr = arr.filter(function (id) { return order.indexOf(id) >= 0; });
+    if (arr.indexOf(Theme.DEFAULT) < 0) arr.unshift(Theme.DEFAULT);
+    arr.sort(function (a, b) { return order.indexOf(a) - order.indexOf(b); });
+    return arr;
+  }
+
+  function ownsTheme(id) { return ownedThemes().indexOf(id) >= 0; }
+
+  function equippedTheme() {
+    var p = data && data.profile;
+    var id = p && p.equippedTheme;
+    if (id && themeOk(id) && ownsTheme(id)) return id;
+    return global.Theme ? Theme.DEFAULT : 'cyber';
+  }
+
+  function buyTheme(id) {
+    var t = global.Theme ? Theme.find(id) : null;
+    if (!t) return { ok: false, error: 'テーマが見つかりません' };
+    if (ownsTheme(id)) return { ok: false, error: 'すでに持っています' };
+    if (!Array.isArray(data.profile.ownedThemes)) data.profile.ownedThemes = defaultThemes();
+    if (!t.price) {
+      data.profile.ownedThemes.push(id);
+      save(); pushCloud(800);
+      return { ok: true, item: t, free: true };
+    }
+    if ((data.profile.coins || 0) < t.price) return { ok: false, error: 'コインが足りません' };
+    data.profile.coins = Math.round((data.profile.coins || 0) - t.price);
+    data.profile.ownedThemes.push(id);
+    save(); pushCloud(1000);
+    return { ok: true, item: t };
+  }
+
+  function equipTheme(id) {
+    var t = global.Theme ? Theme.find(id) : null;
+    if (!t) return { ok: false, error: 'テーマが見つかりません' };
+    if (!ownsTheme(id)) return { ok: false, error: 'まだ持っていません' };
+    data.profile.equippedTheme = id;
+    data.profile.themeUpdatedAt = Date.now();
+    save(); pushCloud(600);
+    return { ok: true, item: t };
+  }
+
   /* ---------------- exports ---------------- */
   global.Store = {
     signup: signup,
@@ -1996,6 +2095,12 @@
     equippedIcon: equippedIcon,
     buyIcon: buyIcon,
     equipIcon: equipIcon,
+    /* 🎨 着せ替えテーマ */
+    ownedThemes: ownedThemes,
+    ownsTheme: ownsTheme,
+    equippedTheme: equippedTheme,
+    buyTheme: buyTheme,
+    equipTheme: equipTheme,
     setName: setName,
     recordRun: recordRun,
     selfCard: selfCard,
