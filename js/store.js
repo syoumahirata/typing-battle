@@ -429,6 +429,13 @@
 
     // 旧データ移行（称号）
     if (!Array.isArray(data.profile.ownedTitles)) data.profile.ownedTitles = [];
+    // 旧「好きな曲は〇〇」(t_song) は緑バージョンへ引き継ぐ（買った人の損をしない）
+    var legacySongAt = data.profile.ownedTitles.indexOf('t_song');
+    if (legacySongAt >= 0) {
+      data.profile.ownedTitles.splice(legacySongAt, 1);
+      if (data.profile.ownedTitles.indexOf('t_song_green') < 0) data.profile.ownedTitles.push('t_song_green');
+      if (data.profile.equippedTitle === 't_song') data.profile.equippedTitle = 't_song_green';
+    }
     data.profile.ownedTitles = data.profile.ownedTitles.filter(function (id) { return !!Title.find(id); });
     if (!Title.find(data.profile.equippedTitle)) data.profile.equippedTitle = '';
     if (typeof data.profile.favoriteSong !== 'string') data.profile.favoriteSong = '';
