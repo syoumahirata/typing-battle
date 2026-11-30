@@ -427,12 +427,16 @@
       xp = Math.round(60 + (result === 'win' ? 160 : 20) + G.keys * 0.7);
     }
 
+    // コインは控えめな相場（30秒練習で25〜35枚 / 60秒練習で55〜70枚 / 対戦勝利で60〜80枚ほど）
     var coins;
     if (G.mode === 'solo') {
-      coins = Math.round((xp * 0.8 + G.words * 3) * (G.coinMul || 1));
+      coins = Math.round((xp * 0.1 + G.words * 1.0) * (G.coinMul || 1));
+    } else if (result === 'win') {
+      coins = Math.round((55 + G.keys * 0.15) * (G.coinMul || 1));
     } else {
-      coins = Math.round(((result === 'win' ? 160 : 45) + G.keys * 0.4) * (G.coinMul || 1));
+      coins = Math.round((18 + G.keys * 0.08) * (G.coinMul || 1));
     }
+    coins = Math.max(1, coins);
 
     var payload = {
       mode: G.mode,
