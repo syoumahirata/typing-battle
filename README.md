@@ -201,6 +201,7 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 
 - 校内ランキングタブの入力によって「学校コード」で参加できます。`shuto` は **🏫 岩国市立周東中学校** に対応（大文字・小文字は区別しません）。
 - 画面にはコードの例やプリセット一覧・学校の新規作成機能は出しません。参加できるのは `shuto` または Firebase の `/schools/{code}` に登録済みの学校だけで、それ以外は「この学校コードは登録されていません。詳しくは管理者へお問い合わせください」と表示します。
+- 所属中は「学校を退出する」ボタンが出ます（退出すると `schoolCode` / `schoolName` を空にして `/schools/{code}/members/{username}` も削除し、未所属に戻ります）。
 - `schoolCode` / `schoolName` はユーザーデータ（`/users/{username}.json` と LocalStorage）に保存し、メンバー登録は `/schools/{code}/members/{username}.json` に書きます（XPが変わると自動で更新）。学校を変えると前の学校のメンバーからは外れます。
 - 学校を追加するときは管理者が Firebase の `/schools/{code}` に `{ code, name, members: {} }` を登録し、そのコードを配布します。`shuto` はプリセットとしてコード内にもあります（`js/store.js` の `SCHOOL_PRESETS`）。
 

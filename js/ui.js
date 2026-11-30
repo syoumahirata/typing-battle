@@ -303,6 +303,7 @@
         $('school-name-label').textContent = joined ? '🏫 ' + Store.schoolName() : 'まだ学校に参加していません';
       }
       if ($('btn-school-change')) $('btn-school-change').hidden = !joined;
+      if ($('btn-school-leave')) $('btn-school-leave').hidden = !joined;
       if ($('school-join-box')) $('school-join-box').hidden = joined && !this._schoolChanging;
       if (!joined) { if ($('school-rank-list')) $('school-rank-list').innerHTML = ''; return; }
 
@@ -699,6 +700,33 @@
           UI._schoolChanging = true;
           if ($('school-join-box')) $('school-join-box').hidden = false;
           if ($('school-join-msg')) $('school-join-msg').textContent = '';
+        });
+      }
+
+      var schoolLeave = $('btn-school-leave');
+      if (schoolLeave) {
+        schoolLeave.addEventListener('click', function () {
+          UI.modal({
+            title: '学校を退出しますか？',
+            html: '<p>校内ランキングから外れて「未所属」に戻ります。' +
+              'また参加するときは、もう一度学校コードを入力してください。</p>',
+            actions: [
+              {
+                label: '退出する', cls: 'btn-primary', onClick: function () {
+                  Store.leaveSchool().then(function () {
+                    UI._schoolChanging = false;
+                    Sfx.play('miss');
+                    UI.toast('学校を退出しました');
+                    UI.renderHeader();
+                    UI.renderRanking();
+                    UI.setRankTab('school');
+                    if ($('school-join-msg')) $('school-join-msg').textContent = '';
+                  });
+                }
+              },
+              { label: 'キャンセル' }
+            ]
+          });
         });
       }
 

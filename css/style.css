@@ -648,3 +648,7 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
 .school-join-row .friend-input{flex:1 1 160px;min-width:0}
 .school-avatar{background:rgba(124,92,255,.18);font-size:15px}
 @media (max-width:620px){ .rtab{min-width:0;font-size:11px;padding:9px 4px} }
+
+/* 退出ボタン（控えめな赤） */
+.btn-danger-ghost{color:#ffb3c1;border-color:rgba(255,77,109,.35);background:rgba(255,77,109,.08)}
+.btn-danger-ghost:hover{background:rgba(255,77,109,.16);border-color:rgba(255,77,109,.55);color:#fff}

@@ -1036,6 +1036,21 @@
     });
   }
 
+  /** 学校から退出（未所属に戻し、メンバー登録も削除） */
+  function leaveSchool() {
+    if (!data || !data.profile) return Promise.resolve({ ok: false });
+    var code = schoolCode();
+    var key = keyUser(accountName()) || sessionName || sessionUser();
+    data.profile.schoolCode = '';
+    data.profile.schoolName = '';
+    save();
+    if (code && key) {
+      cloudWrite('schools/' + code + '/members/' + key, null, 'DELETE').catch(function () {});
+    }
+    pushCloud(600);
+    return Promise.resolve({ ok: true, code: code });
+  }
+
   function fetchSchoolMembers(code) {
     if (!code) return Promise.resolve([]);
     return cloudGet('schools/' + code + '/members').then(function (map) {
@@ -1130,6 +1145,7 @@
     gearUses: gearUses,
     useBattleGear: useBattleGear,
     joinSchool: joinSchool,
+    leaveSchool: leaveSchool,
     schoolCode: schoolCode,
     schoolName: schoolName,
     fetchSchoolMembers: fetchSchoolMembers,
