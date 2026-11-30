@@ -318,6 +318,7 @@
       level: Store.levelInfo(p.xp).level,
       xp: p.xp,
       dev: Store.isFounder(Store.currentUser),
+      icon: Store.equippedIcon(),
       maxHp: maxHp,
       gearText: gs.weapon.icon + ' 攻撃 ' + gs.atkMul.toFixed(2) + '× ・ ' + gs.armor.icon + ' HP ' + maxHp +
                 (gs.reduce ? ' / 軽減 ' + Math.round(gs.reduce * 100) + '%' : ''),
@@ -334,6 +335,7 @@
         level: m.level || 1,
         xp: m.xp || 0,
         dev: !!m.dev,
+        icon: Icon.find(m.icon) ? m.icon : Icon.DEFAULT,
         maxHp: Number(m.maxHp) || 400,
         gearText: m.gearText || '',
         card: m.card || null
@@ -427,7 +429,7 @@
         b.className = 'btn btn-ghost';
         b.textContent = '相手をフレンドに追加';
         b.addEventListener('click', function () {
-          var r = Store.addFriend({ id: card.id, name: card.name, xp: card.xp, wpm: card.wpm, source: 'battle' });
+          var r = Store.addFriend({ id: card.id, name: card.name, xp: card.xp, wpm: card.wpm, icon: card.icon, source: 'battle' });
           UI.toast(r.ok ? 'フレンドに追加しました' : r.reason);
           UI.renderRanking();
           b.remove();

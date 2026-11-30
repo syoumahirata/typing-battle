@@ -207,6 +207,8 @@
     return [Gear.defaultFor('weapon').id, Gear.defaultFor('armor').id, Gear.defaultFor('charm').id];
   }
 
+  function defaultIcons() { return [Icon.DEFAULT]; }
+
   function defaults(name) {
     return {
       v: 3,
@@ -215,7 +217,10 @@
         plays: 0, wins: 0, losses: 0, keys: 0, founder: false,
         coins: 0,
         owned: defaultOwned(),
-        equipped: { weapon: Gear.DEFAULTS.weapon, armor: Gear.DEFAULTS.armor, charm: Gear.DEFAULTS.charm }
+        equipped: { weapon: Gear.DEFAULTS.weapon, armor: Gear.DEFAULTS.armor, charm: Gear.DEFAULTS.charm },
+        ownedIcons: defaultIcons(),
+        equippedIcon: Icon.DEFAULT,
+        iconUpdatedAt: 0
       },
       friends: [],
       settings: { muted: false, genre: 'daily' }
@@ -269,6 +274,7 @@
         level: f.level || levelInfo(f.xp || 0).level,
         wpm: f.wpm || 0,
         isDev: !!f.isDev,
+        icon: f.icon || Icon.DEFAULT,
         updated: f.updated || Date.now()
       };
     });
@@ -291,6 +297,7 @@
         level: c.level || levelInfo(c.xp || 0).level,
         wpm: Math.round(c.wpm || 0),
         isDev: !!c.isDev,
+        icon: Icon.find(c.icon) ? c.icon : ((existing && existing.icon) || Icon.DEFAULT),
         updated: c.updated || Date.now(),
         source: (existing && existing.source) || 'cloud'
       };
@@ -319,7 +326,10 @@
       bestWpm: p.bestWpm,
       coins: p.coins || 0,
       ownedGear: p.owned || [],
-      equipped: p.equipped || Gear.DEFAULTS,
+      equipped: Object.assign({}, p.equipped || Gear.DEFAULTS, { icon: equippedIcon() }),
+      ownedIcons: p.ownedIcons || defaultIcons(),
+      equippedIcon: equippedIcon(),
+      iconUpdatedAt: p.iconUpdatedAt || 0,
       friends: friendsToMap(),
       updatedAt: Date.now()
     };
@@ -367,6 +377,15 @@
     if (typeof data.profile.coins !== 'number') data.profile.coins = 0;
     if (!Array.isArray(data.profile.owned) || !data.profile.owned.length) data.profile.owned = defaultOwned();
     if (!data.profile.equipped) data.profile.equipped = defaults('').profile.equipped;
+
+    // 旧データ移行（アイコン）
+    if (!Array.isArray(data.profile.ownedIcons) || !data.profile.ownedIcons.length) data.profile.ownedIcons = defaultIcons();
+    if (data.profile.ownedIcons.indexOf(Icon.DEFAULT) < 0) data.profile.ownedIcons.unshift(Icon.DEFAULT);
+    if (!Icon.find(data.profile.equippedIcon)) {
+      var legacyIcon = data.profile.equipped && data.profile.equipped.icon;
+      data.profile.equippedIcon = Icon.find(legacyIcon) ? legacyIcon : Icon.DEFAULT;
+    }
+    if (typeof data.profile.iconUpdatedAt !== 'number') data.profile.iconUpdatedAt = 0;    
 
     if (isFounder(acc.users[key].u)) {
       data.profile.founder = true;
@@ -452,7 +471,8 @@
     return {
       id: p.id, user: accountName(), name: p.name,
       xp: p.xp, level: levelInfo(p.xp).level, wpm: p.bestWpm,
-      isDev: isFounder(sessionName || sessionUser()), updated: Date.now()
+      isDev: isFounder(sessionName || sessionUser()), updated: Date.now(),
+      icon: equippedIcon()
     };
   }
 
@@ -472,6 +492,7 @@
       level: card.level || levelInfo(card.xp || 0).level,
       wpm: Math.round(card.wpm || 0),
       isDev: !!card.isDev,
+      icon: Icon.find(card.icon) ? card.icon : Icon.DEFAULT,
       updated: card.updated || Date.now(),
       source: card.source || 'card'
     };
@@ -510,7 +531,7 @@
   function encodeCard(card) {
     try {
       return 'TB1:' + b64enc(JSON.stringify({
-        i: card.id, n: card.name, x: card.xp, w: card.wpm, u: card.user || ''
+        i: card.id, n: card.name, x: card.xp, w: card.wpm, u: card.user || '', g: card.icon || Icon.DEFAULT
       }));
     } catch (e) { return ''; }
   }
@@ -522,7 +543,7 @@
     if (m) {
       try {
         var o = JSON.parse(b64dec(m[1]));
-        if (o && o.i) return { id: o.i, name: o.n || 'フレンド', xp: o.x || 0, wpm: o.w || 0, user: o.u || '' };
+        if (o && o.i) return { id: o.i, name: o.n || 'フレンド', xp: o.x || 0, wpm: o.w || 0, user: o.u || '', icon: o.g || Icon.DEFAULT };
       } catch (e) { return null; }
     }
     var c = s.toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -550,6 +571,22 @@
       p.equipped = Object.assign({}, Gear.DEFAULTS, p.equipped, c.equipped);
       changed = true;
     }
+    if (Array.isArray(c.ownedIcons)) {
+      if (!Array.isArray(p.ownedIcons) || !p.ownedIcons.length) p.ownedIcons = defaultIcons();
+      c.ownedIcons.forEach(function (id) {
+        if (Icon.find(id) && p.ownedIcons.indexOf(id) < 0) { p.ownedIcons.push(id); changed = true; }
+      });
+    }
+    var cloudIcon = c.equippedIcon || (c.equipped && c.equipped.icon) || '';
+    if (Icon.find(cloudIcon) && cloudIcon !== p.equippedIcon) {
+      var cloudAt = Number(c.iconUpdatedAt) || 0;
+      var localAt = Number(p.iconUpdatedAt) || 0;
+      if (cloudAt > localAt || (localAt === 0 && (!p.equippedIcon || p.equippedIcon === Icon.DEFAULT))) {
+        p.equippedIcon = cloudIcon;
+        p.iconUpdatedAt = cloudAt;
+        changed = true;
+      }
+    }
     if (c.friends) { if (mergeFriendsMap(c.friends)) changed = true; }
     if (changed) save();
     return changed;
@@ -561,6 +598,7 @@
       mergeCloudSelf(c);
       // ローカルの方が進んでいたら押し上げる
       if ((c.xp || 0) < data.profile.xp) pushCloudNow();
+      if ((Number(c.iconUpdatedAt) || 0) < (Number(data.profile.iconUpdatedAt) || 0)) pushCloudNow();
       return c;
     }).catch(function () { return null; });
   }
@@ -574,6 +612,8 @@
         f.level = c.level || levelInfo(f.xp).level;
         f.wpm = Math.round(c.bestWpm || 0);
         f.isDev = !!c.isDev;
+        f.icon = Icon.find(c.equippedIcon) ? c.equippedIcon
+          : (Icon.find(c.equipped && c.equipped.icon) ? c.equipped.icon : Icon.DEFAULT);
         f.updated = c.updatedAt || Date.now();
         return c;
       }).catch(function () { return null; });
@@ -611,6 +651,7 @@
         level: c.level,
         wpm: c.bestWpm || 0,
         isDev: !!c.isDev,
+        icon: c.equippedIcon || (c.equipped && c.equipped.icon) || Icon.DEFAULT,
         source: 'cloud'
       });
     });
@@ -673,6 +714,12 @@
           wins: 0,
           plays: 0,
           bestWpm: 0,
+          coins: fresh.profile.coins || 0,
+          ownedGear: fresh.profile.owned,
+          equipped: Object.assign({}, fresh.profile.equipped, { icon: fresh.profile.equippedIcon }),
+          ownedIcons: fresh.profile.ownedIcons,
+          equippedIcon: fresh.profile.equippedIcon,
+          iconUpdatedAt: 0,
           friends: {},
           updatedAt: Date.now()
         }, 'PUT').then(function () {
@@ -722,6 +769,18 @@
       });
     }
     if (crec.equipped) local.profile.equipped = Object.assign({}, Gear.DEFAULTS, local.profile.equipped, crec.equipped);
+    if (Array.isArray(crec.ownedIcons)) {
+      if (!Array.isArray(local.profile.ownedIcons) || !local.profile.ownedIcons.length) local.profile.ownedIcons = defaultIcons();
+      crec.ownedIcons.forEach(function (id) {
+        if (Icon.find(id) && local.profile.ownedIcons.indexOf(id) < 0) local.profile.ownedIcons.push(id);
+      });
+    }
+    var cIcon = crec.equippedIcon || (crec.equipped && crec.equipped.icon) || '';
+    if (Icon.find(cIcon) && !Icon.find(local.profile.equippedIcon)) local.profile.equippedIcon = cIcon;
+    if (Icon.find(cIcon) && (Number(crec.iconUpdatedAt) || 0) > (Number(local.profile.iconUpdatedAt) || 0)) {
+      local.profile.equippedIcon = cIcon;
+      local.profile.iconUpdatedAt = Number(crec.iconUpdatedAt) || 0;
+    }
     if (!Array.isArray(local.friends)) local.friends = [];
     if (!local.settings) local.settings = { muted: false, genre: 'daily' };
     data = local;
@@ -803,6 +862,50 @@
 
   function gearStats() { return Gear.stats(data.profile.equipped); }
 
+  /* ---------------- icons ---------------- */
+  function ownedIcons() {
+    var arr = (data && data.profile && data.profile.ownedIcons) || [];
+    if (arr.indexOf(Icon.DEFAULT) < 0) arr = [Icon.DEFAULT].concat(arr);
+    return arr.filter(function (id) { return !!Icon.find(id); });
+  }
+
+  function ownsIcon(id) { return ownedIcons().indexOf(id) >= 0; }
+
+  function equippedIcon() {
+    var p = data && data.profile;
+    var id = p && (p.equippedIcon || (p.equipped && p.equipped.icon));
+    return Icon.find(id) ? id : Icon.DEFAULT;
+  }
+
+  function buyIcon(id) {
+    var it = Icon.find(id);
+    if (!it) return { ok: false, error: 'アイコンが見つかりません' };
+    if (ownsIcon(id)) return { ok: false, error: 'すでに持っています' };
+    if (!Array.isArray(data.profile.ownedIcons)) data.profile.ownedIcons = defaultIcons();
+    if (!it.price) {
+      data.profile.ownedIcons.push(id);
+      save(); pushCloud(800);
+      return { ok: true, item: it, free: true };
+    }
+    if ((data.profile.coins || 0) < it.price) return { ok: false, error: 'コインが足りません' };
+    data.profile.coins = Math.round((data.profile.coins || 0) - it.price);
+    data.profile.ownedIcons.push(id);
+    save(); pushCloud(1000);
+    return { ok: true, item: it };
+  }
+
+  function equipIcon(id) {
+    var it = Icon.find(id);
+    if (!it) return { ok: false, error: 'アイコンが見つかりません' };
+    if (!ownsIcon(id)) return { ok: false, error: 'まだ持っていません' };
+    data.profile.equippedIcon = id;
+    data.profile.iconUpdatedAt = Date.now();
+    if (!data.profile.equipped) data.profile.equipped = Object.assign({}, Gear.DEFAULTS);
+    data.profile.equipped.icon = id;
+    save(); pushCloud(600);
+    return { ok: true, item: it };
+  }
+
   /* ---------------- exports ---------------- */
   global.Store = {
     signup: signup,
@@ -833,6 +936,11 @@
     buyGear: buyGear,
     equipGear: equipGear,
     gearStats: gearStats,
+    ownedIcons: ownedIcons,
+    ownsIcon: ownsIcon,
+    equippedIcon: equippedIcon,
+    buyIcon: buyIcon,
+    equipIcon: equipIcon,
     setName: setName,
     recordRun: recordRun,
     selfCard: selfCard,
@@ -864,7 +972,8 @@
     return {
       id: d.profile.id, user: acc.users[key].u, name: d.profile.name,
       xp: d.profile.xp, level: levelInfo(d.profile.xp).level,
-      wpm: d.profile.bestWpm || 0, isDev: isFounder(acc.users[key].u)
+      wpm: d.profile.bestWpm || 0, isDev: isFounder(acc.users[key].u),
+      icon: Icon.find(d.profile.equippedIcon) ? d.profile.equippedIcon : Icon.DEFAULT
     };
   }
 })(typeof window !== 'undefined' ? window : globalThis);

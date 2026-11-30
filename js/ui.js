@@ -65,7 +65,7 @@
         var b = $('me-coins').querySelector('b');
         if (b) b.textContent = (p.coins || 0).toLocaleString();
       }
-      if ($('me-avatar')) $('me-avatar').textContent = (p.name || 'ゲ').charAt(0);
+      if ($('me-avatar')) $('me-avatar').innerHTML = Icon.html(Store.equippedIcon(), p.name);
 
       var meChip = $('btn-me');
       if (meChip) meChip.title = 'ログイン中: @' + acc;
@@ -124,6 +124,8 @@
       var owned = p.owned || [];
       host.innerHTML = '';
 
+      host.appendChild(this.buildIconPanel());
+
       Gear.SLOTS.forEach(function (slot) {
         var panel = document.createElement('div');
         panel.className = 'panel shop-panel';
@@ -154,6 +156,21 @@
         host.appendChild(panel);
       });
 
+      Array.prototype.forEach.call(host.querySelectorAll('[data-icon]'), function (b) {
+        b.addEventListener('click', function () {
+          var id = b.getAttribute('data-icon');
+          var has = Store.ownsIcon(id);
+          var r = has ? Store.equipIcon(id) : Store.buyIcon(id);
+          if (!r.ok) { UI.toast(r.error); return; }
+          if (!has) Store.equipIcon(id);
+          Sfx.play('join');
+          UI.toast(has ? '装備しました：' + r.item.name : '購入して装備しました：' + r.item.name);
+          UI.renderShop();
+          UI.renderHeader();
+          UI.renderRanking();
+        });
+      });
+
       Array.prototype.forEach.call(host.querySelectorAll('[data-buy]'), function (b) {
         b.addEventListener('click', function () {
           var parts = b.getAttribute('data-buy').split('|');
@@ -169,6 +186,42 @@
       });
     },
 
+    /* ---------- アイコン（ショップ内） ---------- */
+    buildIconPanel: function () {
+      var p = Store.profile;
+      var owned = Store.ownedIcons();
+      var cur = Store.equippedIcon();
+      var panel = document.createElement('div');
+      panel.className = 'panel shop-panel icon-panel';
+
+      var html = '<div class="panel-head"><h2>🎨 アイコン</h2>' +
+        '<span class="muted tiny">コインで購入・装備すると、ヘッダー・ランキング・対戦画面に表示されます</span></div>' +
+        '<div class="icon-grid">';
+
+      Icon.list().forEach(function (it) {
+        var has = owned.indexOf(it.id) >= 0;
+        var on = cur === it.id;
+        var btn;
+        if (on) {
+          btn = '<button class="btn btn-sm gear-btn is-on" disabled>装備中</button>';
+        } else if (has) {
+          btn = '<button class="btn btn-sm btn-ghost gear-btn" data-icon="' + it.id + '">装備する</button>';
+        } else {
+          var afford = (p.coins || 0) >= it.price;
+          btn = '<button class="btn btn-sm btn-primary gear-btn" data-icon="' + it.id + '"' +
+            (afford ? '' : ' disabled') + '>' + (it.price ? '🪙 ' + it.price.toLocaleString() : '無料') + '</button>';
+        }
+        html += '<div class="icon-item' + (on ? ' is-on' : '') + '">' +
+          '<span class="ic-thumb">' + Icon.html(it.id, p.name) + '</span>' +
+          '<span class="gi-main"><b>' + esc(it.name) + '</b><small>' + esc(it.sub) + '</small></span>' +
+          btn + '</div>';
+      });
+
+      html += '</div>';
+      panel.innerHTML = html;
+      return panel;
+    },
+
     /* ---------- ranking ---------- */
     renderRanking: function () {
       var p = Store.profile;
@@ -177,7 +230,7 @@
 
       if ($('my-name-input')) $('my-name-input').value = p.name;
       if ($('rank-user')) $('rank-user').textContent = '@' + (Store.accountName() || Store.currentUser || '');
-      if ($('rank-avatar')) $('rank-avatar').textContent = (p.name || 'ゲ').charAt(0);
+      if ($('rank-avatar')) $('rank-avatar').innerHTML = Icon.html(Store.equippedIcon(), p.name);
       if ($('rank-lv')) $('rank-lv').textContent = 'Lv.' + lv.level;
       if ($('rank-xp')) $('rank-xp').textContent = p.xp.toLocaleString() + ' XP';
       if ($('rank-best')) $('rank-best').textContent = 'BEST ' + (p.bestWpm || 0) + ' WPM';
@@ -185,9 +238,9 @@
       if ($('rank-lvbar')) $('rank-lvbar').style.width = Math.round(lv.ratio * 100) + '%';
       if ($('my-friend-code')) $('my-friend-code').textContent = p.id;
 
-      var rows = [{ me: true, id: p.id, name: p.name, xp: p.xp, level: lv.level, wpm: p.bestWpm, isDev: Store.isFounder(Store.currentUser) }];
+      var rows = [{ me: true, id: p.id, name: p.name, xp: p.xp, level: lv.level, wpm: p.bestWpm, isDev: Store.isFounder(Store.currentUser), icon: Store.equippedIcon() }];
       Store.friends.forEach(function (f) {
-        rows.push({ me: false, id: f.id, user: f.user, name: f.name, xp: f.xp, level: f.level || Store.levelInfo(f.xp).level, wpm: f.wpm || 0, isDev: !!f.isDev, updated: f.updated });
+        rows.push({ me: false, id: f.id, user: f.user, name: f.name, xp: f.xp, level: f.level || Store.levelInfo(f.xp).level, wpm: f.wpm || 0, isDev: !!f.isDev, updated: f.updated, icon: f.icon || Icon.DEFAULT });
       });
       rows.sort(function (a, b) { return b.xp - a.xp; });
 
@@ -200,7 +253,7 @@
         var medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '';
         row.innerHTML =
           '<span class="rk-pos">' + medal + '</span>' +
-          '<span class="rk-avatar">' + esc((r.name || '？').charAt(0)) + '</span>' +
+          '<span class="rk-avatar">' + Icon.html(r.icon || Icon.DEFAULT, r.name) + '</span>' +
           '<span class="rk-main"><span class="rk-name">' + esc(r.name) +
           (r.me ? ' <small style="color:var(--violet-2)">YOU</small>' : '') +
           (r.isDev ? ' <span class="dev-badge"><span>👑</span><span class="dev-text">デベロッパ</span></span>' : '') +

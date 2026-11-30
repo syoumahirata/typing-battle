@@ -80,6 +80,8 @@ typing-battle-game/          ← リポジトリのルート
 │  ├─ store.js           アカウント・プロフィール・XP・フレンド（LocalStorage / ハッシュ化）
 │  ├─ romaji.js          かな→ローマ字エンジン（複数綴り対応のステートマシン）
 │  ├─ words.js           お題データ（ジャンル別）
+│  ├─ gear.js            装備カタログ（武器・防具・お守り）
+│  ├─ icons.js           アイコン（アバター）カタログ＝すべてオリジナルのインラインSVG
 │  ├─ sfx.js             Web Audio の効果音（外部ファイルなし・ミュート可）
 │  ├─ net.js             通信層（BroadcastChannel / PeerJS）
 │  ├─ game.js            タイピング本体・HP・ダメージ・タイマー
@@ -165,11 +167,31 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 - 装備は対戦に即反映されます。HPバーの下に「攻撃 1.20× / HP 480 / 軽減 10%」のように表示され、相手の装備も同期されます（`hello` メッセージで最大HP・装備名を共有）。
 - `coins` / `ownedGear` / `equipped` は Firebase と LocalStorage の両方に保存されます。特別アカウント（`syoumahirata`）は初期コイン **99,999**。
 
+## 🎨 アイコン（アバター）
+
+ショップ画面の **「🎨 アイコン」** でコイン購入・装備切替ができます。購入するとそのまま装備され、ヘッダー・フレンドランキング（自分とフレンド）・対戦画面（自分と相手）に表示されます。
+
+| アイコン | モチーフ | 価格 |
+|---|---|---|
+| イニシャル | 名前の頭文字（標準・最初から所持） | 0 |
+| 大森元貴 | ボーカル＆ギター風・ミセスカラー（グリーン）／マイク・アコースティックギター・ヘッドホン | 900 |
+| 藤澤涼架 | キーボード＆フルート（ブルー） | 800 |
+| 若井滉斗 | エレキギター（マゼンタ） | 800 |
+| 炎 | メラメラの炎 | 150 |
+| サイバー猫 | ネオンの猫（バイザー・ひげ） | 350 |
+| クラウン | 宝石付きの王冠 | 500 |
+| 音符 | 五線譜と音符 | 200 |
+| スター | きらめく星 | 300 |
+
+- 画像は**すべてコード内のオリジナルSVG**（インライン描画）。外部画像URL・実写写真は使っていないので、リンク切れや肖像権の心配がありません。
+- `ownedIcons` / `equippedIcon` / `iconUpdatedAt` を Firebase（`/users/{username}.json`）と LocalStorage の両方に保存し、端末間・ランキング・対戦で同期します。未所持のアイコンはクラウド側の値でも採用しません。
+- 新しいアイコンを足すときは `js/icons.js` の `ICONS` 配列に `{id, name, sub, price, svg}` を追加するだけです。
+
 ## データの保存について（正直な補足）
 
 - **アカウント・スコア・フレンドは Firebase Realtime Database に保存**され、iPad・iPhone・友達のPCなど別の端末からも同じアカウントでログインできます。
   - エンドポイント: `https://typing-battle-35215-default-rtdb.firebaseio.com/users/{username}.json`（ユーザー名は小文字化）
-  - 保存項目: `username` / `nickname` / `passwordHash` / `xp` / `level` / `isDev` / `wins` / `plays` / `bestWpm` / `coins` / `ownedGear` / `equipped` / `friends` / `updatedAt`
+  - 保存項目: `username` / `nickname` / `passwordHash` / `xp` / `level` / `isDev` / `wins` / `plays` / `bestWpm` / `coins` / `ownedGear` / `equipped` / `ownedIcons` / `equippedIcon` / `iconUpdatedAt` / `friends` / `updatedAt`
   - フレンド追加・スコア獲得・ニックネーム変更のたびに更新（1〜1.5秒のまとめ送り）。ランキングを開いたとき／「更新」ボタン／20秒ごとに自分とフレンドの最新値を取得します。
 - クラウドに繋がらないとき（オフライン・ルール未設定）は **LocalStorage に自動フォールバック**してそのまま遊べます。ランキング画面に ☁ の状態（クラウド同期中／オフライン）が出ます。
 - **パスワードは平文では保存しません**。ランダムソルト付き **PBKDF2-SHA256（12万回）** のハッシュのみを保存します（`crypto.subtle` が使えない環境では簡易SHA-256連鎖）。

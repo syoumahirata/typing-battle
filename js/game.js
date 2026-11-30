@@ -385,6 +385,10 @@
       $('hp-me-name').innerHTML = esc(Store.profile.name) +
         (Store.isFounder(Store.currentUser) ? ' ' + devBadge() : '');
     }
+    if ($('hp-me-avatar')) $('hp-me-avatar').innerHTML = Icon.html(Store.equippedIcon(), Store.profile.name);
+    if ($('hp-foe-avatar')) {
+      $('hp-foe-avatar').innerHTML = Icon.html((G.opponent && G.opponent.icon) || Icon.DEFAULT, G.opponent && G.opponent.name);
+    }
     if ($('hp-me-lv')) $('hp-me-lv').textContent = 'Lv.' + Store.levelInfo(Store.profile.xp).level;
     if ($('hp-foe-name')) {
       $('hp-foe-name').innerHTML = esc(G.opponent.name || 'RIVAL') +
