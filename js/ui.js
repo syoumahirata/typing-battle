@@ -819,7 +819,7 @@
       if (r.items.length) parts.push(r.items.join('、'));
       UI.toast('プレゼントを受け取りました' + (parts.length ? '：' + parts.join(' / ') : ''));
       UI.renderHeader();
-      UI.refreshBadges();
+      UI.refreshBadges(true);   // 受取った直後に未受取バッジを即時更新
       Store.loadPresents().then(function (list) { UI._renderPresents(list); });
     },
 
