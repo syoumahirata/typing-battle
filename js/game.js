@@ -42,6 +42,11 @@
     sudden: false,
     maxHp: MAX_HP,
     hp: MAX_HP,
+    foeHp: MAX_HP,
+    foeMax: MAX_HP,
+    atkMul: 1,
+    reduce: 0,
+    coinMul: 1,
     sent: 0,
     pending: 0,
     received: 0,
@@ -132,8 +137,8 @@
 
   function updateHp() {
     var myPct = Math.max(0, Math.min(1, G.hp / G.maxHp));
-    var foeHp = Math.max(0, G.maxHp - G.sent);
-    var foePct = Math.max(0, Math.min(1, foeHp / G.maxHp));
+    var foeHp = Math.max(0, Math.min(G.foeMax, G.foeHp));
+    var foePct = G.foeMax > 0 ? Math.max(0, Math.min(1, foeHp / G.foeMax)) : 0;
     if ($('hp-me-fill')) {
       $('hp-me-fill').style.width = (myPct * 100) + '%';
       $('hp-me-fill').classList.toggle('low', myPct <= 0.25);
@@ -190,7 +195,7 @@
       G.keys += 1;
       G.combo += 1;
       if (G.combo > G.maxCombo) G.maxCombo = G.combo;
-      G.pending += 1 + Math.floor(G.combo / 12);
+      G.pending += (1 + Math.floor(G.combo / 12)) * (G.atkMul || 1);
       Sfx.play('key');
       if (G.combo > 0 && G.combo % 25 === 0) {
         Sfx.play('combo');
@@ -236,16 +241,19 @@
       var delta = d - G.received;
       if (delta > 0) {
         G.received = d;
-        G.hp = Math.max(0, G.maxHp - G.received);
+        var taken = delta * (1 - (G.reduce || 0));
+        G.hp = Math.max(0, G.hp - taken);
         updateHp();
         Sfx.play('hit');
         shake();
         if (delta >= 8) garbage(delta >= 14);
       }
+      if (typeof m.hp === 'number') { G.foeHp = m.hp; G.foeMax = Number(m.max) || G.foeMax; updateHp(); }
       if (typeof m.p === 'number' && $('foe-progress')) {
         $('foe-progress').style.width = Math.max(0, Math.min(100, m.p)) + '%';
       }
-      if (G.hp <= 0 && G.running) finish('lose');
+      if (G.hp <= 0 && G.running) { finish('lose'); return; }
+      if (G.foeHp <= 0 && G.running) finish('win');
       return;
     }
     if (m.t === 'fin') {
@@ -274,14 +282,9 @@
       G.sent += G.pending;
       G.pending = 0;
       updateHp();
-      if (G.sent >= G.maxHp && G.running) {
-        sendMsg({ t: 'atk', d: G.sent, p: Math.round(G.engine ? G.engine.progress * 100 : 100) });
-        finish('win');
-        return;
-      }
     }
     var p = G.engine ? Math.round(G.engine.progress * 100) : 0;
-    sendMsg({ t: 'atk', d: G.sent, p: p });
+    sendMsg({ t: 'atk', d: G.sent, hp: G.hp, max: G.maxHp, p: p });
   }
 
   /* ---------------- loop ---------------- */
@@ -313,7 +316,8 @@
   function reset() {
     G.engine = null;
     G.combo = 0; G.maxCombo = 0; G.keys = 0; G.miss = 0; G.chars = 0; G.words = 0;
-    G.hp = MAX_HP; G.maxHp = MAX_HP; G.sent = 0; G.pending = 0; G.received = 0;
+    G.hp = MAX_HP; G.maxHp = MAX_HP; G.foeHp = MAX_HP; G.foeMax = MAX_HP;
+    G.sent = 0; G.pending = 0; G.received = 0;
     G.elapsed = 0; G.sudden = false; G.lastResult = null;
     if ($('foe-progress')) $('foe-progress').style.width = '0%';
     updateHp();
@@ -322,6 +326,10 @@
   function startSolo(opts) {
     reset();
     G.mode = 'solo';
+    var gs0 = Store.gearStats();
+    G.coinMul = gs0.coinMul;
+    G.atkMul = 1;
+    G.reduce = 0;
     G.genre = opts.genre || 'daily';
     G.duration = opts.duration || 60;
     G.rnd = Math.random;
@@ -355,6 +363,23 @@
 
     document.body.classList.add('mode-battle');
     document.body.classList.remove('mode-solo');
+
+    var gs = Store.gearStats();
+    G.atkMul = gs.atkMul;
+    G.reduce = gs.reduce;
+    G.coinMul = gs.coinMul;
+    G.maxHp = MAX_HP + gs.hpBonus;
+    G.hp = G.maxHp;
+    G.foeMax = (G.opponent && G.opponent.maxHp) || MAX_HP;
+    G.foeHp = G.foeMax;
+
+    if ($('hp-me-gear')) {
+      $('hp-me-gear').textContent = gs.weapon.icon + ' 攻撃 ' + gs.atkMul.toFixed(2) + '× ・ ' +
+        gs.armor.icon + ' HP ' + G.maxHp + (gs.reduce ? ' / 軽減 ' + Math.round(gs.reduce * 100) + '%' : '');
+    }
+    if ($('hp-foe-gear')) {
+      $('hp-foe-gear').textContent = (G.opponent && G.opponent.gearText) || '';
+    }
 
     if ($('hp-me-name')) {
       $('hp-me-name').innerHTML = esc(Store.profile.name) +
@@ -398,9 +423,17 @@
       xp = Math.round(60 + (result === 'win' ? 160 : 20) + G.keys * 0.7);
     }
 
+    var coins;
+    if (G.mode === 'solo') {
+      coins = Math.round((xp * 0.8 + G.words * 3) * (G.coinMul || 1));
+    } else {
+      coins = Math.round(((result === 'win' ? 160 : 45) + G.keys * 0.4) * (G.coinMul || 1));
+    }
+
     var payload = {
       mode: G.mode,
       result: result,
+      coins: coins,
       score: score,
       wpm: wpm,
       acc: acc * 100,

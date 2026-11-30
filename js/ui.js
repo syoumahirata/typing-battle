@@ -11,7 +11,7 @@
     });
   }
 
-  var SCREENS = ['home', 'battle', 'play', 'result', 'ranking'];
+  var SCREENS = ['home', 'battle', 'play', 'result', 'ranking', 'shop'];
   var current = 'home';
 
   var UI = {
@@ -34,6 +34,7 @@
       }
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (name === 'ranking') this.renderRanking();
+      if (name === 'shop') this.renderShop();
       if (name === 'home') this.renderHeader();
 
       if (name === 'ranking') {
@@ -60,6 +61,10 @@
       if ($('me-lv')) $('me-lv').textContent = 'Lv.' + lv.level;
       if ($('me-xp')) $('me-xp').textContent = p.xp.toLocaleString() + ' XP';
       if ($('home-code')) $('home-code').textContent = p.id;
+      if ($('me-coins')) {
+        var b = $('me-coins').querySelector('b');
+        if (b) b.textContent = (p.coins || 0).toLocaleString();
+      }
       if ($('me-avatar')) $('me-avatar').textContent = (p.name || 'ゲ').charAt(0);
 
       var meChip = $('btn-me');
@@ -106,6 +111,61 @@
           Sfx.play('join');
         });
         host.appendChild(b);
+      });
+    },
+
+    /* ---------- shop ---------- */
+    renderShop: function () {
+      var host = $('shop-grid');
+      if (!host) return;
+      var p = Store.profile;
+      if ($('shop-coins')) $('shop-coins').textContent = (p.coins || 0).toLocaleString();
+      var eq = p.equipped || {};
+      var owned = p.owned || [];
+      host.innerHTML = '';
+
+      Gear.SLOTS.forEach(function (slot) {
+        var panel = document.createElement('div');
+        panel.className = 'panel shop-panel';
+        var html = '<div class="panel-head"><h2>' + slot.icon + ' ' + esc(slot.label) + '</h2>' +
+          '<span class="muted tiny">' + esc(slot.effect) + '</span></div><div class="gear-list">';
+
+        Gear.list(slot.id).forEach(function (it) {
+          var has = owned.indexOf(it.id) >= 0;
+          var on = eq[slot.id] === it.id;
+          var btn;
+          if (on) {
+            btn = '<button class="btn btn-sm gear-btn is-on" disabled>装備中</button>';
+          } else if (has) {
+            btn = '<button class="btn btn-sm btn-ghost gear-btn" data-buy="' + slot.id + '|' + it.id + '">装備する</button>';
+          } else {
+            var afford = (p.coins || 0) >= it.price;
+            btn = '<button class="btn btn-sm btn-primary gear-btn" data-buy="' + slot.id + '|' + it.id + '"' +
+              (afford ? '' : ' disabled') + '>🪙 ' + it.price.toLocaleString() + '</button>';
+          }
+          html += '<div class="gear-item' + (on ? ' is-on' : '') + '">' +
+            '<span class="gi-icon">' + it.icon + '</span>' +
+            '<span class="gi-main"><b>' + esc(it.name) + '</b><small>' + esc(it.desc) + '</small></span>' +
+            btn + '</div>';
+        });
+
+        html += '</div>';
+        panel.innerHTML = html;
+        host.appendChild(panel);
+      });
+
+      Array.prototype.forEach.call(host.querySelectorAll('[data-buy]'), function (b) {
+        b.addEventListener('click', function () {
+          var parts = b.getAttribute('data-buy').split('|');
+          var slot = parts[0], id = parts[1];
+          var has = Store.ownsGear(slot, id);
+          var r = has ? Store.equipGear(slot, id) : Store.buyGear(slot, id);
+          if (!r.ok) { UI.toast(r.error); return; }
+          Sfx.play('join');
+          UI.toast(has ? '装備しました：' + r.item.name : '購入しました：' + r.item.name);
+          UI.renderShop();
+          UI.renderHeader();
+        });
       });
     },
 
@@ -178,6 +238,7 @@
           : (payload.duration || 60) + '秒トレーニング';
       }
       if ($('result-xp')) $('result-xp').textContent = '+' + payload.xp.toLocaleString();
+      if ($('result-coins')) $('result-coins').textContent = '+' + (payload.coins || 0).toLocaleString();
       if ($('r-score')) $('r-score').textContent = payload.score.toLocaleString();
       if ($('r-wpm')) $('r-wpm').textContent = Math.round(payload.wpm);
       if ($('r-acc')) $('r-acc').textContent = payload.acc.toFixed(1) + '%';

@@ -100,6 +100,7 @@
         return;
       }
       if (to === 'ranking') { UI.go('ranking'); return; }
+      if (to === 'shop') { UI.go('shop'); return; }
       if (to === 'home') {
         if (Game.running) Game.stop(false);
         leaveBattle();
@@ -309,12 +310,17 @@
     if (!battle.link) return;
     battle.helloSent = true;
     var p = Store.profile;
+    var gs = Store.gearStats();
+    var maxHp = 400 + gs.hpBonus;
     battle.link.send({
       t: 'hello',
       name: p.name,
       level: Store.levelInfo(p.xp).level,
       xp: p.xp,
       dev: Store.isFounder(Store.currentUser),
+      maxHp: maxHp,
+      gearText: gs.weapon.icon + ' 攻撃 ' + gs.atkMul.toFixed(2) + '× ・ ' + gs.armor.icon + ' HP ' + maxHp +
+                (gs.reduce ? ' / 軽減 ' + Math.round(gs.reduce * 100) + '%' : ''),
       card: Store.selfCard()
     });
   }
@@ -328,6 +334,8 @@
         level: m.level || 1,
         xp: m.xp || 0,
         dev: !!m.dev,
+        maxHp: Number(m.maxHp) || 400,
+        gearText: m.gearText || '',
         card: m.card || null
       };
       if (!battle.helloSent) sendHello();
@@ -397,6 +405,7 @@
   /* ================= result flow ================= */
   function onGameEnd(payload) {
     var after = Store.addXp(payload.xp);
+    Store.addCoins(payload.coins || 0);
     Store.recordRun({
       wpm: payload.wpm,
       score: payload.score,

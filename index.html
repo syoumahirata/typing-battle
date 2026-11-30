@@ -68,6 +68,7 @@
     </button>
     <div class="topbar-right">
       <button id="btn-sound" class="icon-btn" title="サウンド ON/OFF" aria-label="サウンド切替">🔊</button>
+      <span class="coin-chip" id="me-coins" title="コイン">🪙 <b>0</b></span>
       <span class="dev-badge" id="hdr-dev" hidden><span>👑</span><span class="dev-text">デベロッパ</span></span>
       <button id="btn-logout" class="logout-btn" title="ログアウト">ログアウト</button>
       <button id="btn-me" class="me-chip" aria-label="プロフィール">
@@ -102,6 +103,12 @@
           <span class="mc-title">ひとりで練習</span>
           <span class="mc-desc">60秒でどこまで打てる？ スコアとXPを稼いでレベルアップ。</span>
           <span class="mc-go">トレーニング開始</span>
+        </button>
+        <button class="mode-card c-shop" data-go="shop">
+          <span class="mc-icon">🛒</span>
+          <span class="mc-title">ショップ・装備</span>
+          <span class="mc-desc">コインで武器・防具・お守りを買って、対戦を有利に。</span>
+          <span class="mc-go">装備をととのえる</span>
         </button>
         <button class="mode-card c-rank" data-go="ranking">
           <span class="mc-icon">🏆</span>
@@ -195,11 +202,13 @@
         <div class="fighter side-me">
           <div class="f-top"><span class="f-name" id="hp-me-name">YOU</span><span class="f-lv" id="hp-me-lv">Lv.1</span></div>
           <div class="hp"><span class="hp-fill" id="hp-me-fill"></span><span class="hp-num" id="hp-me-num">400</span></div>
+          <div class="f-gear" id="hp-me-gear"></div>
         </div>
         <div class="vs-badge">VS</div>
         <div class="fighter side-foe">
           <div class="f-top"><span class="f-lv" id="hp-foe-lv">Lv.1</span><span class="f-name" id="hp-foe-name">RIVAL</span></div>
           <div class="hp"><span class="hp-fill foe" id="hp-foe-fill"></span><span class="hp-num" id="hp-foe-num">400</span></div>
+          <div class="f-gear foe" id="hp-foe-gear"></div>
         </div>
       </div>
 
@@ -244,6 +253,7 @@
         <div class="xp-gain">
           <span class="xp-label">獲得XP</span>
           <strong id="result-xp">+0</strong>
+          <span class="coin-gain">🪙 <b id="result-coins">+0</b></span>
           <span class="lv-up" id="result-levelup" hidden>LEVEL UP!</span>
         </div>
 
@@ -264,6 +274,17 @@
           <button class="btn btn-ghost" data-go="home">ホーム</button>
         </div>
       </div>
+    </section>
+
+    <!-- ================= SHOP ================= -->
+    <section class="screen" id="screen-shop">
+      <div class="screen-head">
+        <button class="back" data-go="home">← もどる</button>
+        <h1>🛒 ショップ・装備</h1>
+        <p class="muted">コインで装備を買って、対戦を有利に。装備はすぐに対戦へ反映されます。</p>
+        <div class="shop-wallet">所持コイン <strong id="shop-coins">0</strong> 🪙</div>
+      </div>
+      <div class="shop-grid" id="shop-grid"></div>
     </section>
 
     <!-- ================= RANKING ================= -->
@@ -360,6 +381,7 @@
 <script src="vendor/jsQR.js"></script>
 <script src="js/romaji.js"></script>
 <script src="js/words.js"></script>
+<script src="js/gear.js"></script>
 <script src="js/sfx.js"></script>
 <script src="js/store.js"></script>
 <script src="js/auth.js"></script>

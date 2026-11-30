@@ -203,12 +203,19 @@
     return FOUNDERS.indexOf(String(name || '').trim().toLowerCase()) >= 0;
   }
 
+  function defaultOwned() {
+    return [Gear.defaultFor('weapon').id, Gear.defaultFor('armor').id, Gear.defaultFor('charm').id];
+  }
+
   function defaults(name) {
     return {
       v: 3,
       profile: {
         id: randomId(8), name: name || '', xp: 0, bestWpm: 0, bestScore: 0, bestCombo: 0,
-        plays: 0, wins: 0, losses: 0, keys: 0, founder: false
+        plays: 0, wins: 0, losses: 0, keys: 0, founder: false,
+        coins: 0,
+        owned: defaultOwned(),
+        equipped: { weapon: Gear.DEFAULTS.weapon, armor: Gear.DEFAULTS.armor, charm: Gear.DEFAULTS.charm }
       },
       friends: [],
       settings: { muted: false, genre: 'daily' }
@@ -310,6 +317,9 @@
       wins: p.wins,
       plays: p.plays,
       bestWpm: p.bestWpm,
+      coins: p.coins || 0,
+      ownedGear: p.owned || [],
+      equipped: p.equipped || Gear.DEFAULTS,
       friends: friendsToMap(),
       updatedAt: Date.now()
     };
@@ -353,10 +363,16 @@
     if (!Array.isArray(data.friends)) data.friends = [];
     if (!data.settings) data.settings = { muted: false, genre: 'daily' };
 
+    // 旧データ移行（コイン・装備）
+    if (typeof data.profile.coins !== 'number') data.profile.coins = 0;
+    if (!Array.isArray(data.profile.owned) || !data.profile.owned.length) data.profile.owned = defaultOwned();
+    if (!data.profile.equipped) data.profile.equipped = defaults('').profile.equipped;
+
     if (isFounder(acc.users[key].u)) {
       data.profile.founder = true;
       var minXp = totalToReach(MAX_LEVEL);
       if (data.profile.xp < minXp) data.profile.xp = minXp;
+      if (data.profile.coins < 99999) data.profile.coins = 99999;
     }
     save();
 
@@ -525,6 +541,15 @@
     if (typeof c.bestWpm === 'number' && c.bestWpm > p.bestWpm) { p.bestWpm = c.bestWpm; changed = true; }
     if (c.nickname && (!p.name || p.name === accountName())) { p.name = String(c.nickname).slice(0, 12); changed = true; }
     if (c.id && !p.id) { p.id = c.id; changed = true; }
+    if (typeof c.coins === 'number' && c.coins > (p.coins || 0)) { p.coins = c.coins; changed = true; }
+    if (Array.isArray(c.ownedGear)) {
+      if (!Array.isArray(p.owned)) p.owned = defaultOwned();
+      c.ownedGear.forEach(function (id) { if (p.owned.indexOf(id) < 0) { p.owned.push(id); changed = true; } });
+    }
+    if (c.equipped && typeof c.equipped === 'object') {
+      p.equipped = Object.assign({}, Gear.DEFAULTS, p.equipped, c.equipped);
+      changed = true;
+    }
     if (c.friends) { if (mergeFriendsMap(c.friends)) changed = true; }
     if (changed) save();
     return changed;
@@ -689,6 +714,14 @@
     local.profile.wins = Math.max(local.profile.wins || 0, crec.wins || 0);
     local.profile.plays = Math.max(local.profile.plays || 0, crec.plays || 0);
     local.profile.bestWpm = Math.max(local.profile.bestWpm || 0, crec.bestWpm || 0);
+    local.profile.coins = Math.max(local.profile.coins || 0, Math.round(crec.coins || 0));
+    if (Array.isArray(crec.ownedGear)) {
+      if (!Array.isArray(local.profile.owned)) local.profile.owned = defaultOwned();
+      crec.ownedGear.forEach(function (id) {
+        if (local.profile.owned.indexOf(id) < 0) local.profile.owned.push(id);
+      });
+    }
+    if (crec.equipped) local.profile.equipped = Object.assign({}, Gear.DEFAULTS, local.profile.equipped, crec.equipped);
     if (!Array.isArray(local.friends)) local.friends = [];
     if (!local.settings) local.settings = { muted: false, genre: 'daily' };
     data = local;
@@ -734,6 +767,42 @@
     });
   }
 
+  /* ---------------- coins & gear ---------------- */
+  function addCoins(n) {
+    var p = data.profile;
+    p.coins = Math.max(0, Math.round((p.coins || 0) + n));
+    save(); pushCloud(1500);
+    return p.coins;
+  }
+
+  function ownsGear(slot, id) {
+    return (data.profile.owned || []).indexOf(id) >= 0;
+  }
+
+  function buyGear(slot, id) {
+    var it = Gear.find(slot, id);
+    if (!it) return { ok: false, error: '装備が見つかりません' };
+    if (ownsGear(slot, id)) return { ok: false, error: 'すでに持っています' };
+    if (!it.price) { data.profile.owned.push(id); save(); return { ok: true, item: it, free: true }; }
+    if ((data.profile.coins || 0) < it.price) return { ok: false, error: 'コインが足りません' };
+    data.profile.coins = Math.round((data.profile.coins || 0) - it.price);
+    data.profile.owned.push(id);
+    save(); pushCloud(1000);
+    return { ok: true, item: it };
+  }
+
+  function equipGear(slot, id) {
+    var it = Gear.find(slot, id);
+    if (!it) return { ok: false, error: '装備が見つかりません' };
+    if (!ownsGear(slot, id)) return { ok: false, error: 'まだ持っていません' };
+    if (!data.profile.equipped) data.profile.equipped = Object.assign({}, Gear.DEFAULTS);
+    data.profile.equipped[slot] = id;
+    save(); pushCloud(800);
+    return { ok: true, item: it };
+  }
+
+  function gearStats() { return Gear.stats(data.profile.equipped); }
+
   /* ---------------- exports ---------------- */
   global.Store = {
     signup: signup,
@@ -759,6 +828,11 @@
     isFounder: isFounder,
 
     addXp: addXp,
+    addCoins: addCoins,
+    ownsGear: ownsGear,
+    buyGear: buyGear,
+    equipGear: equipGear,
+    gearStats: gearStats,
     setName: setName,
     recordRun: recordRun,
     selfCard: selfCard,
