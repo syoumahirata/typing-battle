@@ -290,6 +290,14 @@
   /** 公式アカウント（syoumahirata）のXP＝Lv.72 ちょうど（575,100） */
   function founderXp() { return totalToReach(FOUNDER_LEVEL); }
 
+  /** 表示用：公式アカウントに残った旧 Lv.100 データを Lv.72 相当に見せる */
+  function viewXp(xp, level, isDev) {
+    var x = Math.max(0, Math.round(Number(xp) || 0));
+    var lv = Number(level) || levelInfo(x).level;
+    if (isDev && x >= totalToReach(MAX_LEVEL)) return { xp: founderXp(), level: FOUNDER_LEVEL };
+    return { xp: x, level: lv };
+  }
+
   /* ---------- friends <-> cloud map ---------- */
   function friendsToMap() {
     var m = {};
@@ -711,8 +719,8 @@
     var changed = false;
     var p = data.profile;
     if (typeof c.xp === 'number' && c.xp > p.xp) {
-      // 公式アカウント：旧クライアントが押し上げた Lv.100 相当のXPは採用しない（Lv.72 相当に戻す）
-      if (p.founder && p.founderLv72 && !c.founderLv72 && c.xp >= totalToReach(MAX_LEVEL)) {
+      // 公式アカウント：旧クライアントが押し上げた Lv.100 相当（1,106,820 XP 以上）は採用せず Lv.72 相当に戻す
+      if (p.founder && p.founderLv72 && c.xp >= totalToReach(MAX_LEVEL)) {
         p.xp = founderXp();
       } else {
         p.xp = Math.round(c.xp);
@@ -834,8 +842,8 @@
       if (data.profile.schoolCode) pushSchoolMember();
       // ローカルの方が進んでいたら押し上げる
       if ((c.xp || 0) < data.profile.xp) pushCloudNow();
-      // 公式アカウント：クラウドが旧Lv.100のまま（founderLv72 未設定）なら正しい値を書き戻す
-      if (data.profile.founder && data.profile.founderLv72 && c.founderLv72 !== true) pushCloudNow();
+      // 公式アカウント：クラウドに旧 Lv.100 相当のXPが残っていたら Lv.72 相当を書き戻す
+      if (data.profile.founder && (c.xp || 0) >= totalToReach(MAX_LEVEL)) pushCloudNow();
       if ((Number(c.iconUpdatedAt) || 0) < (Number(data.profile.iconUpdatedAt) || 0)) pushCloudNow();
       return c;
     }).catch(function () { return null; });
@@ -846,8 +854,9 @@
       return cloudGet('users/' + keyUser(f.user)).then(function (c) {
         if (!c) return null;
         f.name = String(c.nickname || f.name || 'フレンド').slice(0, 12);
-        f.xp = Math.max(0, Math.round(c.xp || 0));
-        f.level = c.level || levelInfo(f.xp).level;
+        var fv = viewXp(c.xp, c.level, !!c.isDev);
+        f.xp = fv.xp;
+        f.level = fv.level;
         f.wpm = Math.round(c.bestWpm || 0);
         f.isDev = !!c.isDev;
         f.icon = Icon.find(c.equippedIcon) ? c.equippedIcon
@@ -889,8 +898,8 @@
         id: c.id || key,
         user: c.username || normUser(username),
         name: c.nickname || normUser(username),
-        xp: c.xp || 0,
-        level: c.level,
+        xp: viewXp(c.xp, c.level, !!c.isDev).xp,
+        level: viewXp(c.xp, c.level, !!c.isDev).level,
         wpm: c.bestWpm || 0,
         isDev: !!c.isDev,
         icon: c.equippedIcon || (c.equipped && c.equipped.icon) || Icon.DEFAULT,
