@@ -57,6 +57,14 @@
       this.renderRanking();
       this.bindStatic();
       this.refreshBadges(true);
+
+      // クラウド同期でバッジ・所持品・コインが変わったら描き直す
+      document.addEventListener('tb:profile', function () {
+        UI.renderHeader();
+        UI.refreshBadges();
+        if (UI.screen === 'ranking') UI.renderRanking();
+        if (UI.screen === 'shop') UI.renderShop();
+      });
     },
 
     /* ---------- navigation ---------- */

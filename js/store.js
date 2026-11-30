@@ -495,7 +495,15 @@
     }
     save();
 
-    refreshSelf(key);   // クラウドから最新を取得（失敗しても無視）
+    refreshSelf(key).then(function () {   // クラウドから最新を取得（失敗しても無視）
+      // 取得でバッジ・所持品・コインが変わった可能性があるので画面へ通知
+      try {
+        if (global.document && global.document.dispatchEvent && global.CustomEvent) {
+          global.document.dispatchEvent(new global.CustomEvent('tb:profile'));
+        }
+      } catch (e) {}
+      return null;
+    });
     return true;
   }
 
