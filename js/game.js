@@ -320,6 +320,7 @@
       setStats();
       var tleft = Math.max(0, ((G.endsAt || 0) - Date.now()) / 1000);
       if ($('stat-time')) $('stat-time').textContent = tleft.toFixed(1);
+      if ($('tb-time')) $('tb-time').textContent = Math.ceil(tleft);
       flush(false);
       if (global.Team) {
         Team.renderBoard();
