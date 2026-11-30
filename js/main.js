@@ -126,6 +126,11 @@
     }
   }
 
+  function customWordsFor(genre) {
+    return (genre === 'custom' && Store.settings.customWords && Store.settings.customWords.length)
+      ? Store.settings.customWords.slice() : null;
+  }
+
   function startSolo(duration) {
     Sfx.init();
     document.body.classList.add('mode-solo');
@@ -133,7 +138,7 @@
     UI.go('play');
     UI.countdown(function () {
       if (UI.screen !== 'play') return;
-      Game.startSolo({ genre: Store.settings.genre, duration: duration });
+      Game.startSolo({ genre: Store.settings.genre, duration: duration, words: customWordsFor(Store.settings.genre) });
       focusCapture();
     });
   }
@@ -319,6 +324,8 @@
       xp: p.xp,
       dev: Store.isFounder(Store.currentUser),
       icon: Store.equippedIcon(),
+      title: Store.equippedTitle(),
+      titleSong: Store.favoriteSong(),
       maxHp: maxHp,
       gearText: gs.weapon.icon + ' 攻撃 ' + gs.atkMul.toFixed(2) + '× ・ ' + gs.armor.icon + ' HP ' + maxHp +
                 (gs.reduce ? ' / 軽減 ' + Math.round(gs.reduce * 100) + '%' : ''),
@@ -336,6 +343,8 @@
         xp: m.xp || 0,
         dev: !!m.dev,
         icon: Icon.find(m.icon) ? m.icon : Icon.DEFAULT,
+        title: Title.find(m.title) ? m.title : '',
+        titleSong: String(m.titleSong || '').slice(0, 24),
         maxHp: Number(m.maxHp) || 400,
         gearText: m.gearText || '',
         card: m.card || null
@@ -345,8 +354,9 @@
         battle.starting = true;
         var seed = Math.floor(Math.random() * 1e9);
         var genre = Store.settings.genre;
-        battle.link.send({ t: 'start', seed: seed, genre: genre });
-        beginBattle({ role: 'host', seed: seed, genre: genre });
+        var words = customWordsFor(genre);
+        battle.link.send({ t: 'start', seed: seed, genre: genre, words: words });
+        beginBattle({ role: 'host', seed: seed, genre: genre, words: words });
       }
       return;
     }
@@ -354,7 +364,7 @@
     if (m.t === 'start') {
       if (battle.starting) return;
       battle.starting = true;
-      beginBattle({ role: 'guest', seed: m.seed, genre: m.genre || Store.settings.genre });
+      beginBattle({ role: 'guest', seed: m.seed, genre: m.genre || Store.settings.genre, words: m.words || null });
       return;
     }
 
@@ -362,7 +372,7 @@
       if (Game.running) return;
       battle.starting = true;
       UI.toast('再戦が始まります！');
-      beginBattle({ role: 'guest', seed: m.seed, genre: m.genre || Store.settings.genre });
+      beginBattle({ role: 'guest', seed: m.seed, genre: m.genre || Store.settings.genre, words: m.words || null });
       return;
     }
 
@@ -381,7 +391,8 @@
         link: battle.link,
         opponent: battle.opponent,
         seed: opts.seed,
-        genre: opts.genre
+        genre: opts.genre,
+        words: opts.words || null
       });
       focusCapture();
     });
@@ -444,7 +455,7 @@
         b.className = 'btn btn-ghost';
         b.textContent = '相手をフレンドに追加';
         b.addEventListener('click', function () {
-          var r = Store.addFriend({ id: card.id, name: card.name, xp: card.xp, wpm: card.wpm, icon: card.icon, source: 'battle' });
+          var r = Store.addFriend({ id: card.id, name: card.name, xp: card.xp, wpm: card.wpm, icon: card.icon, title: card.title, titleSong: card.titleSong, source: 'battle' });
           UI.toast(r.ok ? 'フレンドに追加しました' : r.reason);
           UI.renderRanking();
           b.remove();
@@ -468,7 +479,7 @@
     if (Game.running) return;
     battle.starting = true;
     UI.toast('相手が再戦を希望しています');
-    beginBattle({ role: 'guest', seed: m.seed, genre: m.genre || Store.settings.genre });
+    beginBattle({ role: 'guest', seed: m.seed, genre: m.genre || Store.settings.genre, words: m.words || null });
   }
 
   function bindQuitAndAgain() {
@@ -497,7 +508,8 @@
           }
           var seed = Math.floor(Math.random() * 1e9);
           var genre = Store.settings.genre;
-          battle.link.send({ t: 'rematch', seed: seed, genre: genre });
+          var words = customWordsFor(genre);
+          battle.link.send({ t: 'rematch', seed: seed, genre: genre, words: words });
           battle.starting = true;
           UI.go('play');
           UI.countdown(function () {
@@ -507,7 +519,8 @@
               link: battle.link,
               opponent: battle.opponent,
               seed: seed,
-              genre: genre
+              genre: genre,
+              words: words
             });
             focusCapture();
           });

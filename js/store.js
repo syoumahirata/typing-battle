@@ -227,10 +227,14 @@
         schoolName: '',
         ownedIcons: defaultIcons(),
         equippedIcon: Icon.DEFAULT,
-        iconUpdatedAt: 0
+        iconUpdatedAt: 0,
+        ownedTitles: [],
+        equippedTitle: '',
+        favoriteSong: '',
+        titleUpdatedAt: 0
       },
       friends: [],
-      settings: { muted: false, genre: 'daily' }
+      settings: { muted: false, genre: 'daily', customTheme: '', customWords: [] }
     };
   }
 
@@ -282,6 +286,8 @@
         wpm: f.wpm || 0,
         isDev: !!f.isDev,
         icon: f.icon || Icon.DEFAULT,
+        title: f.title || '',
+        titleSong: f.titleSong || '',
         updated: f.updated || Date.now()
       };
     });
@@ -305,6 +311,8 @@
         wpm: Math.round(c.wpm || 0),
         isDev: !!c.isDev,
         icon: Icon.find(c.icon) ? c.icon : ((existing && existing.icon) || Icon.DEFAULT),
+        title: Title.find(c.title) ? c.title : ((existing && existing.title) || ''),
+        titleSong: String(c.titleSong || (existing && existing.titleSong) || '').slice(0, 24),
         updated: c.updated || Date.now(),
         source: (existing && existing.source) || 'cloud'
       };
@@ -337,6 +345,10 @@
       ownedIcons: p.ownedIcons || defaultIcons(),
       equippedIcon: equippedIcon(),
       iconUpdatedAt: p.iconUpdatedAt || 0,
+      ownedTitles: p.ownedTitles || [],
+      equippedTitle: equippedTitle(),
+      favoriteSong: p.favoriteSong || '',
+      titleUpdatedAt: p.titleUpdatedAt || 0,
       gearUses: p.gearUses || {},
       gearUsesAt: p.gearUsesAt || 0,
       schoolCode: p.schoolCode || '',
@@ -385,7 +397,9 @@
     if (!data.profile.id) data.profile.id = acc.users[key].id || randomId(8);
     if (!data.profile.name) data.profile.name = acc.users[key].nick || acc.users[key].u;
     if (!Array.isArray(data.friends)) data.friends = [];
-    if (!data.settings) data.settings = { muted: false, genre: 'daily' };
+    if (!data.settings) data.settings = { muted: false, genre: 'daily', customTheme: '', customWords: [] };
+    if (typeof data.settings.customTheme !== 'string') data.settings.customTheme = '';
+    if (!Array.isArray(data.settings.customWords)) data.settings.customWords = [];
 
     // 旧データ移行（コイン・装備）
     if (typeof data.profile.coins !== 'number') data.profile.coins = 0;
@@ -412,6 +426,13 @@
     if (typeof data.profile.gearUsesAt !== 'number') data.profile.gearUsesAt = 0;
     if (typeof data.profile.schoolCode !== 'string') data.profile.schoolCode = '';
     if (typeof data.profile.schoolName !== 'string') data.profile.schoolName = '';
+
+    // 旧データ移行（称号）
+    if (!Array.isArray(data.profile.ownedTitles)) data.profile.ownedTitles = [];
+    data.profile.ownedTitles = data.profile.ownedTitles.filter(function (id) { return !!Title.find(id); });
+    if (!Title.find(data.profile.equippedTitle)) data.profile.equippedTitle = '';
+    if (typeof data.profile.favoriteSong !== 'string') data.profile.favoriteSong = '';
+    if (typeof data.profile.titleUpdatedAt !== 'number') data.profile.titleUpdatedAt = 0;
 
     if (isFounder(acc.users[key].u)) {
       data.profile.founder = true;
@@ -498,7 +519,9 @@
       id: p.id, user: accountName(), name: p.name,
       xp: p.xp, level: levelInfo(p.xp).level, wpm: p.bestWpm,
       isDev: isFounder(sessionName || sessionUser()), updated: Date.now(),
-      icon: equippedIcon()
+      icon: equippedIcon(),
+      title: equippedTitle(),
+      titleSong: (data.profile.favoriteSong || '')
     };
   }
 
@@ -519,6 +542,8 @@
       wpm: Math.round(card.wpm || 0),
       isDev: !!card.isDev,
       icon: Icon.find(card.icon) ? card.icon : Icon.DEFAULT,
+      title: Title.find(card.title) ? card.title : '',
+      titleSong: String(card.titleSong || '').slice(0, 24),
       updated: card.updated || Date.now(),
       source: card.source || 'card'
     };
@@ -603,6 +628,23 @@
         if (Icon.find(id) && p.ownedIcons.indexOf(id) < 0) { p.ownedIcons.push(id); changed = true; }
       });
     }
+    if (Array.isArray(c.ownedTitles)) {
+      if (!Array.isArray(p.ownedTitles)) p.ownedTitles = [];
+      c.ownedTitles.forEach(function (id) {
+        if (Title.find(id) && p.ownedTitles.indexOf(id) < 0) { p.ownedTitles.push(id); changed = true; }
+      });
+    }
+    var cloudTitle = Title.find(c.equippedTitle) ? c.equippedTitle : '';
+    if ((Number(c.titleUpdatedAt) || 0) > (Number(p.titleUpdatedAt) || 0)) {
+      p.equippedTitle = cloudTitle;
+      p.favoriteSong = String(c.favoriteSong || '').slice(0, 24);
+      p.titleUpdatedAt = Number(c.titleUpdatedAt) || 0;
+      changed = true;
+    } else if (cloudTitle && !p.equippedTitle) {
+      p.equippedTitle = cloudTitle;
+      p.favoriteSong = String(c.favoriteSong || '').slice(0, 24);
+      changed = true;
+    }
     if (c.schoolCode && !p.schoolCode) {
       p.schoolCode = String(c.schoolCode);
       p.schoolName = String(c.schoolName || c.schoolCode);
@@ -663,6 +705,10 @@
         f.isDev = !!c.isDev;
         f.icon = Icon.find(c.equippedIcon) ? c.equippedIcon
           : (Icon.find(c.equipped && c.equipped.icon) ? c.equipped.icon : Icon.DEFAULT);
+        if (c.equippedTitle !== undefined) {
+          f.title = Title.find(c.equippedTitle) ? c.equippedTitle : '';
+          f.titleSong = String(c.favoriteSong || '').slice(0, 24);
+        }
         f.updated = c.updatedAt || Date.now();
         return c;
       }).catch(function () { return null; });
@@ -701,6 +747,8 @@
         wpm: c.bestWpm || 0,
         isDev: !!c.isDev,
         icon: c.equippedIcon || (c.equipped && c.equipped.icon) || Icon.DEFAULT,
+        title: c.equippedTitle || '',
+        titleSong: c.favoriteSong || '',
         source: 'cloud'
       });
     });
@@ -771,6 +819,10 @@
           ownedIcons: fresh.profile.ownedIcons,
           equippedIcon: fresh.profile.equippedIcon,
           iconUpdatedAt: 0,
+          ownedTitles: [],
+          equippedTitle: '',
+          favoriteSong: '',
+          titleUpdatedAt: 0,
           friends: {},
           updatedAt: Date.now()
         }, 'PUT').then(function () {
@@ -820,6 +872,17 @@
       });
     }
     if (crec.equipped) local.profile.equipped = Object.assign({}, Gear.DEFAULTS, local.profile.equipped, crec.equipped);
+    if (Array.isArray(crec.ownedTitles)) {
+      if (!Array.isArray(local.profile.ownedTitles)) local.profile.ownedTitles = [];
+      crec.ownedTitles.forEach(function (id) {
+        if (Title.find(id) && local.profile.ownedTitles.indexOf(id) < 0) local.profile.ownedTitles.push(id);
+      });
+    }
+    if (Title.find(crec.equippedTitle) && (Number(crec.titleUpdatedAt) || 0) >= (Number(local.profile.titleUpdatedAt) || 0)) {
+      local.profile.equippedTitle = crec.equippedTitle;
+      local.profile.favoriteSong = String(crec.favoriteSong || '').slice(0, 24);
+      local.profile.titleUpdatedAt = Number(crec.titleUpdatedAt) || 0;
+    }
     if (crec.schoolCode) {
       local.profile.schoolCode = String(crec.schoolCode);
       local.profile.schoolName = String(crec.schoolName || crec.schoolCode);
@@ -965,6 +1028,75 @@
   }
 
   function gearStats() { return Gear.stats(data.profile.equipped); }
+
+  /* ---------------- カスタムお題 ---------------- */
+  function setCustomGenre(theme, words) {
+    if (!data) return { ok: false };
+    if (!data.settings) data.settings = { muted: false, genre: 'daily', customTheme: '', customWords: [] };
+    data.settings.genre = 'custom';
+    data.settings.customTheme = String(theme || '').slice(0, 30);
+    data.settings.customWords = (words || []).filter(function (w) { return typeof w === 'string' && w; }).slice(0, 60);
+    save();
+    return { ok: true, words: data.settings.customWords.length };
+  }
+
+  /* ---------------- titles（称号） ---------------- */
+  function ownedTitles() {
+    var arr = (data && data.profile && data.profile.ownedTitles) || [];
+    return arr.filter(function (id) { return !!Title.find(id); });
+  }
+
+  function ownsTitle(id) { return ownedTitles().indexOf(id) >= 0; }
+
+  function equippedTitle() {
+    var p = data && data.profile;
+    var id = p && p.equippedTitle;
+    return Title.find(id) ? id : '';
+  }
+
+  function favoriteSong() {
+    return (data && data.profile && data.profile.favoriteSong) || '';
+  }
+
+  function buyTitle(id, song) {
+    var t = Title.find(id);
+    if (!t) return { ok: false, error: '称号が見つかりません' };
+    if (ownsTitle(id)) return { ok: false, error: 'すでに持っています' };
+    if ((data.profile.coins || 0) < t.price) return { ok: false, error: 'コインが足りません' };
+    data.profile.coins = Math.round((data.profile.coins || 0) - t.price);
+    if (!Array.isArray(data.profile.ownedTitles)) data.profile.ownedTitles = [];
+    data.profile.ownedTitles.push(id);
+    if (t.song) data.profile.favoriteSong = Title.cleanSong(song);
+    save(); pushCloud(1000);
+    return { ok: true, item: t };
+  }
+
+  function equipTitle(id, song) {
+    var t = Title.find(id);
+    if (!t) return { ok: false, error: '称号が見つかりません' };
+    if (!ownsTitle(id)) return { ok: false, error: 'まだ持っていません' };
+    data.profile.equippedTitle = id;
+    if (t.song) data.profile.favoriteSong = Title.cleanSong(song || data.profile.favoriteSong);
+    data.profile.titleUpdatedAt = Date.now();
+    save(); pushCloud(600);
+    return { ok: true, item: t };
+  }
+
+  function unequipTitle() {
+    if (!data || !data.profile) return { ok: false };
+    data.profile.equippedTitle = '';
+    data.profile.titleUpdatedAt = Date.now();
+    save(); pushCloud(600);
+    return { ok: true };
+  }
+
+  function setFavoriteSong(song) {
+    if (!data || !data.profile) return { ok: false };
+    data.profile.favoriteSong = Title.cleanSong(song);
+    data.profile.titleUpdatedAt = Date.now();
+    save(); pushCloud(600);
+    return { ok: true, song: data.profile.favoriteSong };
+  }
 
   /* ---------------- schools ---------------- */
   function normSchoolCode(c) {
@@ -1146,6 +1278,15 @@
     useBattleGear: useBattleGear,
     joinSchool: joinSchool,
     leaveSchool: leaveSchool,
+    setCustomGenre: setCustomGenre,
+    ownedTitles: ownedTitles,
+    ownsTitle: ownsTitle,
+    equippedTitle: equippedTitle,
+    favoriteSong: favoriteSong,
+    buyTitle: buyTitle,
+    equipTitle: equipTitle,
+    unequipTitle: unequipTitle,
+    setFavoriteSong: setFavoriteSong,
     schoolCode: schoolCode,
     schoolName: schoolName,
     fetchSchoolMembers: fetchSchoolMembers,

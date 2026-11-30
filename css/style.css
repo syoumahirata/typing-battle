@@ -652,3 +652,61 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
 /* 退出ボタン（控えめな赤） */
 .btn-danger-ghost{color:#ffb3c1;border-color:rgba(255,77,109,.35);background:rgba(255,77,109,.08)}
 .btn-danger-ghost:hover{background:rgba(255,77,109,.16);border-color:rgba(255,77,109,.55);color:#fff}
+
+/* ---------- 称号 ---------- */
+.title-chip{
+  display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;
+  font-size:10px;font-weight:800;letter-spacing:.02em;white-space:nowrap;vertical-align:middle;
+  background:rgba(255,255,255,.07);border:1px solid var(--line-2);color:var(--ink-dim);
+  max-width:100%;overflow:hidden;text-overflow:ellipsis;
+}
+.title-chip.t-green{
+  background:linear-gradient(135deg,rgba(34,197,94,.28),rgba(61,220,151,.16));
+  border-color:rgba(61,220,151,.6);color:#c7ffe0;
+  box-shadow:0 0 14px -6px rgba(61,220,151,.8);
+}
+.title-chip.t-red{
+  background:linear-gradient(135deg,rgba(255,77,109,.3),rgba(190,24,60,.18));
+  border-color:rgba(255,77,109,.65);color:#ffd6dd;
+  box-shadow:0 0 14px -6px rgba(255,77,109,.85);
+}
+.title-chip.t-gold{
+  background:linear-gradient(135deg,#ffe7a3,#ffb020 55%,#fff3c4);
+  border-color:#ffe08a;color:#3a2400;font-weight:900;
+  box-shadow:0 0 16px -4px rgba(255,209,102,.9);
+  animation:goldShine 2.6s ease-in-out infinite;
+}
+@keyframes goldShine{
+  0%,100%{box-shadow:0 0 12px -5px rgba(255,209,102,.8)}
+  50%{box-shadow:0 0 20px 0 rgba(255,209,102,1)}
+}
+.title-chip.t-song{
+  background:linear-gradient(135deg,rgba(124,92,255,.3),rgba(34,211,238,.18));
+  border-color:rgba(167,139,250,.55);color:#e6ddff;
+}
+.title-slot{display:inline-flex;align-items:center;max-width:220px}
+.f-title{margin-top:-2px;min-height:14px}
+.f-title.foe{text-align:right}
+.f-title .title-chip{font-size:9.5px;padding:2px 7px}
+.title-panel{grid-column:1 / -1}
+.title-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.title-item{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--line);
+}
+.title-item.is-on{border-color:rgba(61,220,151,.45);background:rgba(61,220,151,.08)}
+.title-item.is-song{border-style:dashed}
+.ti-chip{min-width:0;overflow:hidden}
+.ti-btns{display:flex;gap:6px;flex:0 0 auto}
+.title-edit{min-width:auto}
+@media (max-width:620px){
+  .title-slot{display:none}
+  .title-grid{grid-template-columns:1fr}
+}
+
+/* カスタムお題のテキストエリア */
+.field textarea{
+  width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);
+  background:rgba(0,0,0,.32);color:#fff;font-size:13px;outline:none;resize:vertical;font-family:inherit;
+}
+.field textarea:focus{border-color:var(--violet);box-shadow:0 0 0 3px rgba(124,92,255,.18)}

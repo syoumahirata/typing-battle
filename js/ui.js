@@ -66,6 +66,9 @@
         if (b) b.textContent = (p.coins || 0).toLocaleString();
       }
       if ($('me-avatar')) $('me-avatar').innerHTML = Icon.html(Store.equippedIcon(), p.name);
+      var titleHTML = Title.html(Store.equippedTitle(), Store.favoriteSong());
+      if ($('me-title')) $('me-title').innerHTML = titleHTML;
+      if ($('hero-title')) $('hero-title').innerHTML = titleHTML;
 
       var meChip = $('btn-me');
       if (meChip) meChip.title = 'ログイン中: @' + acc;
@@ -96,14 +99,23 @@
       var host = $('genre-chips');
       if (!host) return;
       var cur = Store.settings.genre;
+      var customTheme = Store.settings.customTheme || '';
+      var customWords = Store.settings.customWords || [];
       host.innerHTML = '';
       WORDS.GENRES.forEach(function (g) {
         var b = document.createElement('button');
         b.className = 'chip' + (g.id === cur ? ' is-on' : '');
-        b.innerHTML = g.icon + ' ' + esc(g.label);
-        b.title = g.desc + '（' + g.words.length + '問）';
+        var label = g.label;
+        if (g.id === 'custom' && customTheme) label = customTheme;
+        b.innerHTML = g.icon + ' ' + esc(label);
+        if (g.id === 'custom') {
+          b.title = 'テーマや単語からお題を作る' + (customWords.length ? '（' + customWords.length + '問セット済み）' : '');
+        } else {
+          b.title = g.desc + '（' + g.words.length + '問）';
+        }
         b.setAttribute('data-genre', g.id);
         b.addEventListener('click', function () {
+          if (g.id === 'custom') { UI.askCustomTheme(); return; }
           Store.settings.genre = g.id;
           Store.save();
           UI.renderGenres();
@@ -111,6 +123,52 @@
           Sfx.play('join');
         });
         host.appendChild(b);
+      });
+
+      if ($('genre-note')) {
+        $('genre-note').textContent = (cur === 'custom' && customTheme)
+          ? '✏️「' + customTheme + '」のお題 ' + customWords.length + '語（対戦・練習の両方に反映）'
+          : '対戦・練習の両方に反映されます';
+      }
+    },
+
+    askCustomTheme: function (prefill, errMsg) {
+      UI.modal({
+        title: '✏️ じぶんで指定',
+        html: '<p class="muted small">テーマを1つ入れると、そのテーマの言葉を内蔵辞書とWikipediaから集めます。<br>' +
+          '単語をスペース・読点・改行で区切って入れると、その単語がそのままお題になります。</p>' +
+          '<label class="field" style="margin-top:10px"><span>お題やテーマ</span>' +
+          '<textarea id="custom-theme" maxlength="200" rows="3" placeholder="例：宇宙、スポーツ、食べ物／または すいか かきごおり まつり">' +
+          esc(prefill || Store.settings.customTheme || '') + '</textarea></label>' +
+          '<p class="muted tiny">※漢字はそのままではローマ字入力できないため、かな・英字の単語を推奨（除外されます）</p>' +
+          '<p class="muted tiny" id="custom-msg">' + esc(errMsg || '') + '</p>',
+        actions: [
+          {
+            label: 'このテーマでスタート', cls: 'btn-primary', onClick: function () {
+              var el = $('custom-theme');
+              var text = el ? el.value : '';
+              if (!String(text).trim()) { UI.askCustomTheme(text, 'テーマか単語を入力してください'); return; }
+              UI.toast('キーワードを集めています…');
+              Custom.build(text).then(function (res) {
+                if (!res.words || res.words.length < Custom.MIN_WORDS) {
+                  UI.askCustomTheme(text, res.error || '十分なキーワードを作れませんでした');
+                  return;
+                }
+                Store.setCustomGenre(res.theme, res.words);
+                Sfx.play('join');
+                UI.renderGenres();
+                UI.renderHeader();
+                UI.toast('「' + res.theme + '」のお題 ' + res.words.length + '語をセットしました');
+                if (res.dropped && res.dropped.length) {
+                  UI.toast('漢字など ' + res.dropped.length + '語は除外しました');
+                }
+              }).catch(function () {
+                UI.askCustomTheme(text, 'キーワードを集められませんでした。通信状態を確認してください');
+              });
+            }
+          },
+          { label: 'キャンセル' }
+        ]
       });
     },
 
@@ -125,6 +183,7 @@
       host.innerHTML = '';
 
       host.appendChild(this.buildIconPanel());
+      host.appendChild(this.buildTitlePanel());
 
       Gear.SLOTS.forEach(function (slot) {
         var panel = document.createElement('div');
@@ -157,6 +216,56 @@
         host.appendChild(panel);
       });
 
+      Array.prototype.forEach.call(host.querySelectorAll('[data-title]'), function (b) {
+        b.addEventListener('click', function () {
+          var id = b.getAttribute('data-title');
+          var t = Title.find(id);
+          if (!t) return;
+          var has = Store.ownsTitle(id);
+
+          function done(r, usedSong) {
+            if (!r.ok) { UI.toast(r.error); return; }
+            if (!has) Store.equipTitle(id, usedSong);
+            Sfx.play('join');
+            UI.toast((has ? '装備しました：' : '購入しました：') + Title.text(id, Store.favoriteSong()));
+            UI.renderShop();
+            UI.renderHeader();
+            UI.renderRanking();
+          }
+
+          if (t.song) {
+            UI.askSong({
+              title: has ? '好きな曲をえらぶ' : '好きな曲は？',
+              okLabel: has ? '装備する' : '購入して装備',
+              onOk: function (song) {
+                if (!Title.cleanSong(song)) { UI.toast('曲名を入力してください'); return; }
+                done(has ? Store.equipTitle(id, song) : Store.buyTitle(id, song), song);
+              }
+            });
+            return;
+          }
+          done(has ? Store.equipTitle(id) : Store.buyTitle(id));
+        });
+      });
+
+      Array.prototype.forEach.call(host.querySelectorAll('[data-song-edit]'), function (b) {
+        b.addEventListener('click', function () {
+          UI.askSong({
+            title: '好きな曲を変更',
+            okLabel: '保存',
+            onOk: function (song) {
+              if (!Title.cleanSong(song)) { UI.toast('曲名を入力してください'); return; }
+              Store.setFavoriteSong(song);
+              Sfx.play('join');
+              UI.toast('曲名を変更しました');
+              UI.renderShop();
+              UI.renderHeader();
+              UI.renderRanking();
+            }
+          });
+        });
+      });
+
       Array.prototype.forEach.call(host.querySelectorAll('[data-icon]'), function (b) {
         b.addEventListener('click', function () {
           var id = b.getAttribute('data-icon');
@@ -185,6 +294,65 @@
           UI.renderShop();
           UI.renderHeader();
         });
+      });
+    },
+
+    /* ---------- 称号（ショップ内） ---------- */
+    buildTitlePanel: function () {
+      var p = Store.profile;
+      var owned = Store.ownedTitles();
+      var cur = Store.equippedTitle();
+      var song = Store.favoriteSong();
+      var panel = document.createElement('div');
+      panel.className = 'panel shop-panel title-panel';
+
+      var html = '<div class="panel-head"><h2>🏷️ 称号</h2>' +
+        '<span class="muted tiny">1回買うとずっと使えます。装備するとヘッダー・ランキング・対戦画面に並びます</span></div>' +
+        '<div class="title-grid">';
+
+      Title.list().forEach(function (t) {
+        var has = owned.indexOf(t.id) >= 0;
+        var on = cur === t.id;
+        var btn;
+        if (on) {
+          btn = '<button class="btn btn-sm gear-btn is-on" disabled>装備中</button>';
+        } else if (has) {
+          btn = '<button class="btn btn-sm btn-ghost gear-btn" data-title="' + t.id + '">装備する</button>';
+        } else {
+          var afford = (p.coins || 0) >= t.price;
+          btn = '<button class="btn btn-sm btn-primary gear-btn" data-title="' + t.id + '"' +
+            (afford ? '' : ' disabled') + '>🪙 ' + t.price.toLocaleString() + '</button>';
+        }
+
+        var editBtn = (t.song && has) ? '<button class="btn btn-ghost btn-sm title-edit" data-song-edit="1">曲名</button>' : '';
+
+        html += '<div class="title-item' + (on ? ' is-on' : '') + (t.song ? ' is-song' : '') + '">' +
+          '<span class="ti-chip">' + Title.html(t.id, song) + '</span>' +
+          '<span class="ti-btns">' + btn + editBtn + '</span></div>';
+      });
+
+      html += '</div>';
+      panel.innerHTML = html;
+      return panel;
+    },
+
+    askSong: function (opts) {
+      var cur = Store.favoriteSong();
+      UI.modal({
+        title: opts.title || '好きな曲は？',
+        html: '<p class="muted small">「好きな曲は\u300c〇〇\u300d」と表示されます。あとから「曲名」ボタンで変更できます。</p>' +
+          '<label class="field" style="margin-top:10px"><span>曲名（24文字まで）</span>' +
+          '<input id="song-input" maxlength="24" value="' + Title.esc(cur) + '" placeholder="曲名を入力"></label>',
+        actions: [
+          {
+            label: opts.okLabel || '決定', cls: 'btn-primary',
+            onClick: function () {
+              var el = $('song-input');
+              opts.onOk(el ? el.value : '');
+            }
+          },
+          { label: 'キャンセル' }
+        ]
       });
     },
 
@@ -242,10 +410,11 @@
       if ($('rank-school-name')) {
         $('rank-school-name').textContent = Store.schoolName() ? '🏫 ' + Store.schoolName() : '🏫 未所属';
       }
+      if ($('rank-title')) $('rank-title').innerHTML = Title.html(Store.equippedTitle(), Store.favoriteSong());
 
-      var rows = [{ me: true, id: p.id, name: p.name, xp: p.xp, level: lv.level, wpm: p.bestWpm, isDev: Store.isFounder(Store.currentUser), icon: Store.equippedIcon() }];
+      var rows = [{ me: true, id: p.id, name: p.name, xp: p.xp, level: lv.level, wpm: p.bestWpm, isDev: Store.isFounder(Store.currentUser), icon: Store.equippedIcon(), title: Store.equippedTitle(), titleSong: Store.favoriteSong() }];
       Store.friends.forEach(function (f) {
-        rows.push({ me: false, id: f.id, user: f.user, name: f.name, xp: f.xp, level: f.level || Store.levelInfo(f.xp).level, wpm: f.wpm || 0, isDev: !!f.isDev, updated: f.updated, icon: f.icon || Icon.DEFAULT });
+        rows.push({ me: false, id: f.id, user: f.user, name: f.name, xp: f.xp, level: f.level || Store.levelInfo(f.xp).level, wpm: f.wpm || 0, isDev: !!f.isDev, updated: f.updated, icon: f.icon || Icon.DEFAULT, title: f.title || '', titleSong: f.titleSong || '' });
       });
       rows.sort(function (a, b) { return b.xp - a.xp; });
 
@@ -262,6 +431,7 @@
           '<span class="rk-main"><span class="rk-name">' + esc(r.name) +
           (r.me ? ' <small style="color:var(--violet-2)">YOU</small>' : '') +
           (r.isDev ? ' <span class="dev-badge"><span>👑</span><span class="dev-text">デベロッパ</span></span>' : '') +
+          (r.title ? ' ' + Title.html(r.title, r.titleSong) : '') +
           '</span>' +
           '<span class="rk-meta">Lv.' + r.level + ' · ' + (r.me ? '@' + esc(Store.accountName() || r.id) : (r.user ? '@' + esc(r.user) : esc(r.id))) + (r.wpm ? ' · BEST ' + r.wpm + ' WPM' : '') + '</span></span>' +
           '<span class="rk-xp">' + Number(r.xp).toLocaleString() + ' XP</span>';

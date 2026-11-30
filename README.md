@@ -6,7 +6,7 @@
 
 ![TYPE BATTLE](preview.png)
 
-スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png) / [ショップ](screenshots/shop.png) / [アイコン](screenshots/icons.png) / [対戦のアイコン](screenshots/icons-battle.png) / [装備の破損](screenshots/gear-durability.png) / [校内ランキング](screenshots/school.png) / [学校コード未登録のエラー](screenshots/school-error.png)
+スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png) / [ショップ](screenshots/shop.png) / [アイコン](screenshots/icons.png) / [対戦のアイコン](screenshots/icons-battle.png) / [装備の破損](screenshots/gear-durability.png) / [校内ランキング](screenshots/school.png) / [学校コード未登録のエラー](screenshots/school-error.png) / [称号](screenshots/titles.png) / [じぶんで指定](screenshots/custom-theme.png)
 
 ---
 
@@ -82,6 +82,8 @@ typing-battle-game/          ← リポジトリのルート
 │  ├─ words.js           お題データ（ジャンル別）
 │  ├─ gear.js            装備カタログ（武器・防具・お守り）
 │  ├─ icons.js           アイコン（アバター）カタログ＝すべてオリジナルのインラインSVG
+│  ├─ titles.js          称号カタログ（20種＋好きな曲＋ミセスファン3色）
+│  ├─ custom.js          「じぶんで指定」お題のキーワード生成（辞書＋Wikipedia）
 │  └─ （store.js 内）    学校コード・校内ランキング（/schools）
 │  ├─ sfx.js             Web Audio の効果音（外部ファイルなし・ミュート可）
 │  ├─ net.js             通信層（BroadcastChannel / PeerJS）
@@ -204,6 +206,27 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 - 所属中は「学校を退出する」ボタンが出ます（退出すると `schoolCode` / `schoolName` を空にして `/schools/{code}/members/{username}` も削除し、未所属に戻ります）。
 - `schoolCode` / `schoolName` はユーザーデータ（`/users/{username}.json` と LocalStorage）に保存し、メンバー登録は `/schools/{code}/members/{username}.json` に書きます（XPが変わると自動で更新）。学校を変えると前の学校のメンバーからは外れます。
 - 学校を追加するときは管理者が Firebase の `/schools/{code}` に `{ code, name, members: {} }` を登録し、そのコードを配布します。`shuto` はプリセットとしてコード内にもあります（`js/store.js` の `SCHOOL_PRESETS`）。
+
+
+## 🏷️ 称号（ショップ）
+
+ショップの **「🏷️ 称号」** で購入し、装備するとヘッダー・ホーム・ランキング・対戦画面（自分と相手）に名前の横に並びます（デベロッパバッジとは別枠）。1回買えばずっと使えます。
+
+- **オリジナル称号 20種**（各1,000コイン）: 電光石火 / ノーミス職人 / 孤高のタイピスト / 爆速の指先 / コンボの鬼 / 静かなる刺客 / 放課後の覇者 / 深夜のキーボード / 一撃必殺 / タイピング界の風 / 不屈のチャレンジャー / ミスタッチ知らず / 無限のスタミナ / 高速連打マスター / 黒鍵の魔術師 / 光速の思考 / 勝負師 / 今日も絶好調 / 記録更新中 / 伝説のはじまり
+- **「好きな曲は〇〇」**（3,000コイン）: 購入・装備時に曲名を入力でき、「好きな曲は「〇〇」」として表示。あとから「曲名」ボタンでいつでも変更できます（曲名は必ずエスケープして描画）。
+- **「生粋のミセスファン」**（3色別売り）: 緑ver 3,000 / 赤ver 5,000 / 金ver 10,000（金はグラデ＋発光枠）。
+
+`ownedTitles` / `equippedTitle` / `favoriteSong` / `titleUpdatedAt` を Firebase と LocalStorage に保存して同期します。
+
+
+## ✏️ じぶんで指定（カスタムお題）
+
+ホームの「お題ジャンル」に **「✏️ じぶんで指定」** があります。押すと入力欄が開きます。
+
+- **単語を2つ以上**（スペース・読点・改行区切り）→ その単語がそのままお題になります（ひらがな・カタカナ・英数字。カタカナはひらがなに正規化。漢字は除外して件数を知らせます）。
+- **テーマを1つ** → ①内蔵のテーマ辞書（食べ物・動物・スポーツ・宇宙・ゲーム・学校・音楽・季節・乗り物・国名・IT・自然・ファンタジー、各20語以上）② [Wikipedia日本語版 検索API](https://ja.wikipedia.org/w/api.php)（`origin=*` のCORS）で関連語を検索し、かな・英数字だけでできた語を抽出して組み合わせます。
+- 生成した単語は**すべてローマ字で打てる形**（ひらがな／英数字）にそろえています。5語未満しか作れないときはエラーを出して単語区切り入力を促します。
+- 選んだお題は LocalStorage に保存。**リアルタイム対戦ではルーム開始時に単語リストを相手へ同期**するので、両者が同じお題で戦えます（`start` / `rematch` メッセージに `words` を含める）。
 
 ## データの保存について（正直な補足）
 

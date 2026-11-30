@@ -68,6 +68,14 @@
     lastResult: null
   };
 
+  /* お題の語彙（カスタムお題ならその単語リスト） */
+  function deckWords(opts) {
+    if (opts && opts.words && opts.words.length) return opts.words.slice();
+    var g = WORDS.get((opts && opts.genre) || 'daily');
+    if (g && g.words && g.words.length) return g.words;
+    return WORDS.get('daily').words;
+  }
+
   /* ---------------- word stream ---------------- */
   function nextWord() {
     if (G.deckIndex >= G.deck.length) {
@@ -333,7 +341,7 @@
     G.genre = opts.genre || 'daily';
     G.duration = opts.duration || 60;
     G.rnd = Math.random;
-    G.deck = shuffle(WORDS.get(G.genre).words, G.rnd);
+    G.deck = shuffle(deckWords(opts), G.rnd);
     G.deckIndex = 0;
     G.link = null;
 
@@ -358,7 +366,7 @@
     G.opponent = opts.opponent || { name: 'RIVAL', level: 1 };
     G.genre = opts.genre || 'daily';
     G.rnd = mulberry32(opts.seed || 12345);
-    G.deck = shuffle(WORDS.get(G.genre).words, G.rnd);
+    G.deck = shuffle(deckWords(opts), G.rnd);
     G.deckIndex = 0;
 
     document.body.classList.add('mode-battle');
@@ -388,6 +396,10 @@
     if ($('hp-me-avatar')) $('hp-me-avatar').innerHTML = Icon.html(Store.equippedIcon(), Store.profile.name);
     if ($('hp-foe-avatar')) {
       $('hp-foe-avatar').innerHTML = Icon.html((G.opponent && G.opponent.icon) || Icon.DEFAULT, G.opponent && G.opponent.name);
+    }
+    if ($('hp-me-title')) $('hp-me-title').innerHTML = Title.html(Store.equippedTitle(), Store.favoriteSong());
+    if ($('hp-foe-title')) {
+      $('hp-foe-title').innerHTML = Title.html(G.opponent && G.opponent.title, G.opponent && G.opponent.titleSong);
     }
     if ($('hp-me-lv')) $('hp-me-lv').textContent = 'Lv.' + Store.levelInfo(Store.profile.xp).level;
     if ($('hp-foe-name')) {
