@@ -4,6 +4,8 @@
 
 公開URL: https://syoumahirata.github.io/typing-battle/
 
+![TYPE BATTLE](preview.png)
+
 ---
 
 ## あそびかた
