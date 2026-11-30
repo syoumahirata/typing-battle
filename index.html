@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#12102a">
 <title>TYPE BATTLE｜リアルタイム対戦タイピング</title>
 <meta name="description" content="日本語ローマ字対応。ルームコードで友達とリアルタイム対戦、ひとりでポイント稼ぎ、フレンドランキング。">
-<link rel="stylesheet" href="css/style.css?v=28">
+<link rel="stylesheet" href="css/style.css?v=29">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%236c5cff'/%3E%3Ctext x='50' y='68' font-size='54' text-anchor='middle' fill='white' font-family='sans-serif'%3E⌨%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -68,6 +68,7 @@
     </button>
     <div class="topbar-right">
       <button id="btn-sound" class="icon-btn" title="サウンド ON/OFF" aria-label="サウンド切替">🔊</button>
+      <button id="btn-presents-hdr" class="icon-btn gift-btn" title="プレゼントボックス" aria-label="プレゼントボックス">🎁<span class="badge-dot" id="present-badge" hidden>0</span></button>
       <span class="title-slot" id="me-title"></span>
       <span class="coin-chip" id="me-coins" title="コイン">🪙 <b>0</b></span>
       <button id="btn-logout" class="logout-btn" title="ログアウト">ログアウト</button>
@@ -115,6 +116,19 @@
           <span class="mc-title">フレンドランキング</span>
           <span class="mc-desc">フレンドコードで友達を追加して、XPランキングで勝負。</span>
           <span class="mc-go">ランキングを見る</span>
+        </button>
+      </div>
+
+      <div class="home-tools">
+        <button class="tool-card" id="btn-missions" type="button">
+          <span class="tc-icon">📋</span>
+          <span class="tc-main"><b>ミッション</b><small>デイリー・マンスリーを達成してコインGET</small></span>
+          <span class="tc-badge" id="mission-badge" hidden>0</span>
+        </button>
+        <button class="tool-card" id="btn-presents" type="button">
+          <span class="tc-icon">🎁</span>
+          <span class="tc-main"><b>プレゼントボックス</b><small>運営からのプレゼントを受け取る</small></span>
+          <span class="tc-badge" id="present-badge-home" hidden>0</span>
         </button>
       </div>
 
@@ -428,19 +442,21 @@
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="vendor/jsQR.js"></script>
-<script src="js/romaji.js?v=28"></script>
-<script src="js/words.js?v=28"></script>
-<script src="js/custom.js?v=28"></script>
-<script src="js/gear.js?v=28"></script>
-<script src="js/icons.js?v=28"></script>
-<script src="js/titles.js?v=28"></script>
-<script src="js/gacha.js?v=28"></script>
-<script src="js/sfx.js?v=28"></script>
-<script src="js/store.js?v=28"></script>
-<script src="js/auth.js?v=28"></script>
-<script src="js/net.js?v=28"></script>
-<script src="js/game.js?v=28"></script>
-<script src="js/ui.js?v=28"></script>
-<script src="js/main.js?v=28"></script>
+<script src="js/romaji.js?v=29"></script>
+<script src="js/words.js?v=29"></script>
+<script src="js/custom.js?v=29"></script>
+<script src="js/gear.js?v=29"></script>
+<script src="js/icons.js?v=29"></script>
+<script src="js/titles.js?v=29"></script>
+<script src="js/gacha.js?v=29"></script>
+<script src="js/missions.js?v=29"></script>
+<script src="js/presents.js?v=29"></script>
+<script src="js/sfx.js?v=29"></script>
+<script src="js/store.js?v=29"></script>
+<script src="js/auth.js?v=29"></script>
+<script src="js/net.js?v=29"></script>
+<script src="js/game.js?v=29"></script>
+<script src="js/ui.js?v=29"></script>
+<script src="js/main.js?v=29"></script>
 </body>
 </html>

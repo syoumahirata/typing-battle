@@ -880,3 +880,90 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
 .gacha-confirm{font-size:14.5px;font-weight:800;line-height:1.7;color:var(--ink)}
 .gacha-confirm b{color:var(--yellow);font-family:var(--mono);font-size:16px}
 .gacha-confirm-sub{margin-top:8px;line-height:1.7}
+
+/* =========================================================
+   🎁 プレゼントボックス / 📋 ミッション
+   ========================================================= */
+.home-tools{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin:0 0 18px}
+.tool-card{
+  display:flex;align-items:center;gap:12px;padding:14px 16px;border-radius:18px;text-align:left;
+  background:var(--card);border:1px solid var(--line);transition:.16s;position:relative;
+}
+.tool-card:hover{background:var(--card-2);border-color:var(--line-2);transform:translateY(-1px)}
+.tc-icon{font-size:24px;line-height:1}
+.tc-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.tc-main b{font-size:13.5px}
+.tc-main small{font-size:10.5px;color:var(--ink-mute);line-height:1.4}
+.tc-badge{
+  flex:0 0 auto;min-width:20px;height:20px;padding:0 5px;border-radius:999px;
+  background:linear-gradient(135deg,#ff5c8a,#e0234a);color:#fff;font-size:11px;font-weight:800;
+  display:inline-grid;place-items:center;box-shadow:0 4px 12px -4px rgba(255,77,109,.9);
+}
+.gift-btn{position:relative}
+.badge-dot{
+  position:absolute;top:-3px;right:-3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;
+  background:linear-gradient(135deg,#ff5c8a,#e0234a);color:#fff;font-size:9px;font-weight:800;
+  display:inline-grid;place-items:center;border:2px solid #14122a;
+}
+@media (max-width:700px){ .home-tools{grid-template-columns:1fr} }
+
+/* プレゼントボックス */
+.gift-toolbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px;font-size:12px;color:var(--ink-dim)}
+.gift-toolbar b{color:var(--pink);font-size:14px}
+.gift-list{display:flex;flex-direction:column;gap:8px}
+.gift-card{
+  padding:11px 12px;border-radius:14px;background:rgba(255,92,138,.08);border:1px solid rgba(255,92,138,.35);
+}
+.gift-card.is-claimed{background:rgba(255,255,255,.03);border-color:var(--line);opacity:.75}
+.gift-head{display:flex;align-items:center;gap:10px}
+.gift-icon{font-size:22px}
+.gift-title{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.gift-title b{font-size:13px}
+.gift-title small{font-size:10px;color:var(--ink-mute);font-family:var(--mono)}
+.gift-done{font-size:10px;font-weight:800;color:var(--green);border:1px solid rgba(61,220,151,.45);border-radius:999px;padding:3px 8px}
+.gift-msg{margin:8px 0 0;font-size:12px;color:var(--ink-dim);line-height:1.7;white-space:pre-wrap;word-break:break-word}
+.gift-rewards{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.gift-reward{
+  font-size:11px;font-weight:700;color:#ffe6a8;background:rgba(255,209,102,.12);
+  border:1px solid rgba(255,209,102,.35);border-radius:999px;padding:3px 9px;
+}
+.gift-claimed{margin-top:12px}
+.gift-claimed summary{cursor:pointer;font-size:11.5px;color:var(--ink-mute);margin-bottom:8px}
+.gift-admin{margin-top:14px;padding:12px;border-radius:14px;border:1px dashed rgba(167,139,250,.45);background:rgba(124,92,255,.1)}
+.gift-admin p{margin-top:8px}
+.gift-form{display:flex;flex-direction:column;gap:10px}
+.gift-form-row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.gift-form .field input,.gift-form .field select,.gift-form .field textarea{
+  width:100%;padding:9px 11px;border-radius:10px;border:1px solid var(--line);
+  background:rgba(0,0,0,.32);color:#fff;font-size:12.5px;outline:none;
+}
+.gift-form .field select{appearance:auto}
+.gift-form .field input:focus,.gift-form .field select:focus,.gift-form .field textarea:focus{
+  border-color:var(--violet);box-shadow:0 0 0 3px rgba(124,92,255,.18);
+}
+@media (max-width:520px){ .gift-form-row{grid-template-columns:1fr} }
+
+/* ミッション */
+.mission-tabs{display:flex;gap:6px;padding:4px;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid var(--line);margin-bottom:10px}
+.mtab{flex:1;padding:9px 6px;border-radius:10px;font-size:12px;font-weight:800;color:var(--ink-mute)}
+.mtab.is-on{background:linear-gradient(135deg,rgba(124,92,255,.4),rgba(76,45,190,.4));color:#fff;box-shadow:inset 0 0 0 1px rgba(167,139,250,.4)}
+.mtab-badge{
+  display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;margin-left:4px;
+  border-radius:999px;background:linear-gradient(135deg,#ff5c8a,#e0234a);color:#fff;font-size:10px;
+}
+.mission-period{margin-bottom:8px}
+.mission-list{display:flex;flex-direction:column;gap:8px}
+.mission-card{
+  padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid var(--line);
+}
+.mission-card.is-ready{border-color:rgba(61,220,151,.5);background:rgba(61,220,151,.08)}
+.mission-card.is-claimed{opacity:.66}
+.mission-head{display:flex;align-items:center;gap:10px}
+.mission-icon{font-size:18px}
+.mission-name{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.mission-name b{font-size:12.5px}
+.mission-name small{font-size:10px;color:var(--ink-mute);font-family:var(--mono)}
+.mission-lock{font-size:10.5px;font-family:var(--mono);color:var(--ink-mute);white-space:nowrap}
+.mission-done{font-size:10px;font-weight:800;color:var(--green);white-space:nowrap}
+.mission-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:8px}
+.mission-bar span{display:block;height:100%;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .4s}

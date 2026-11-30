@@ -464,6 +464,15 @@
       keys: payload.keys,
       result: payload.result
     });
+
+    // 📋 ミッションの進捗（練習・対戦の終了ごと）
+    Store.trackMissions({
+      play: 1,
+      win: payload.result === 'win' ? 1 : 0,
+      acc95: (payload.acc || 0) >= 95 ? 1 : 0,
+      xp: payload.xp || 0
+    });
+    UI.refreshBadges();
     UI.renderHeader();
 
     // フレンド追加ボタン（対戦相手のカードがあれば）

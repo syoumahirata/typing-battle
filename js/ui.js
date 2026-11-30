@@ -36,6 +36,7 @@
       this.renderGenres();
       this.renderRanking();
       this.bindStatic();
+      this.refreshBadges(true);
     },
 
     /* ---------- navigation ---------- */
@@ -49,7 +50,7 @@
       window.scrollTo({ top: 0, behavior: 'smooth' });
       if (name === 'ranking') this.renderRanking();
       if (name === 'shop') this.renderShop();
-      if (name === 'home') this.renderHeader();
+      if (name === 'home') { this.renderHeader(); this.refreshBadges(); }
 
       if (name === 'ranking') {
         Store.refreshRanking().then(function () { UI.renderRanking(); });
@@ -556,6 +557,248 @@
 
       html += '</div>';
       UI.modal({ title: '🎲 提供割合', html: html, actions: [{ label: 'とじる', cls: 'btn-primary' }] });
+    },
+
+    /* ---------- バッジ（🎁 未受取 / 📋 達成未受取） ---------- */
+    refreshBadges: function (force) {
+      var mc = Store.missionClaimableCount();
+      var mb = $('mission-badge');
+      if (mb) { mb.textContent = mc; mb.hidden = mc <= 0; }
+
+      // プレゼントは通信が入るので 15 秒に1回まで（force で即時）
+      var now = Date.now();
+      if (!force && this._giftAt && now - this._giftAt < 15000) return;
+      this._giftAt = now;
+      Store.loadPresents().then(function (list) {
+        var n = list.filter(function (g) { return !g.claimed; }).length;
+        UI._presentUnclaimed = n;
+        ['present-badge', 'present-badge-home'].forEach(function (id) {
+          var el = $(id);
+          if (el) { el.textContent = n > 9 ? '9+' : n; el.hidden = n <= 0; }
+        });
+      });
+    },
+
+    /* ---------- 🎁 プレゼントボックス ---------- */
+    openPresents: function () {
+      UI.modal({
+        title: '🎁 プレゼントボックス',
+        html: '<p class="muted small">読み込み中…</p>',
+        actions: [{ label: 'とじる' }]
+      });
+      Store.loadPresents().then(function (list) {
+        UI._renderPresents(list);
+      });
+    },
+
+    _renderPresents: function (list) {
+      var isDev = Store.isFounder(Store.currentUser);
+      var unclaimed = list.filter(function (g) { return !g.claimed; });
+      var claimed = list.filter(function (g) { return g.claimed; });
+
+      var html = '';
+      if (!list.length) {
+        html += '<p class="muted small">いまは新しいプレゼントはありません。ミッションやガチャもチェックしてみよう！</p>';
+      }
+
+      if (unclaimed.length) {
+        html += '<div class="gift-toolbar"><span>未受取 <b>' + unclaimed.length + '</b>件</span>' +
+          '<button class="btn btn-sm btn-primary" id="gift-claim-all">まとめて受け取る</button></div>';
+        html += '<div class="gift-list">';
+        unclaimed.forEach(function (g) { html += UI._giftCard(g, true); });
+        html += '</div>';
+      }
+
+      if (claimed.length) {
+        html += '<details class="gift-claimed"><summary>受取済み（' + claimed.length + '件）</summary><div class="gift-list">';
+        claimed.forEach(function (g) { html += UI._giftCard(g, false); });
+        html += '</div></details>';
+      }
+
+      if (isDev) {
+        html += '<div class="gift-admin">' +
+          '<button class="btn btn-sm btn-primary" id="gift-send-open">🎁 運営プレゼントを送る</button>' +
+          '<p class="muted tiny">公式アカウント（@' + esc(Store.accountName()) + '）だけに表示されます。全員（ALL）または指定ユーザー宛に送れます。</p></div>';
+      }
+
+      var actions = [{ label: 'とじる', cls: 'btn-ghost' }];
+      if (unclaimed.length > 1) {
+        actions.unshift({ label: 'まとめて受け取る', cls: 'btn-primary', onClick: function () { UI.claimPresents(unclaimed.map(function (g) { return g.cid; })); } });
+      }
+      UI.modal({ title: '🎁 プレゼントボックス', html: html, actions: actions });
+
+      Array.prototype.forEach.call(document.querySelectorAll('[data-claim-gift]'), function (b) {
+        b.addEventListener('click', function () {
+          UI.claimPresents([b.getAttribute('data-claim-gift')]);
+        });
+      });
+      if ($('gift-claim-all')) {
+        $('gift-claim-all').addEventListener('click', function () {
+          UI.claimPresents(unclaimed.map(function (g) { return g.cid; }));
+        });
+      }
+      if ($('gift-send-open')) {
+        $('gift-send-open').addEventListener('click', function () { UI.openPresentForm(); });
+      }
+    },
+
+    _giftCard: function (g, active) {
+      var rewards = Present.rewards(g);
+      var rewardHtml = rewards.map(function (r) {
+        return '<span class="gift-reward">' + r.icon + ' ' + esc(r.text) + '</span>';
+      }).join('');
+      return '<div class="gift-card' + (active ? '' : ' is-claimed') + '">' +
+        '<div class="gift-head"><span class="gift-icon">🎁</span>' +
+          '<span class="gift-title"><b>' + esc(g.title) + '</b>' +
+          '<small>' + (g.scope === 'global' ? '全員向け' : 'あなた宛') + (g.from ? ' · from @' + esc(g.from) : '') + '</small></span>' +
+          (active
+            ? '<button class="btn btn-sm btn-primary" data-claim-gift="' + g.cid + '">受け取る</button>'
+            : '<span class="gift-done">受取済み</span>') +
+        '</div>' +
+        (g.message ? '<p class="gift-msg">' + esc(g.message) + '</p>' : '') +
+        (rewardHtml ? '<div class="gift-rewards">' + rewardHtml + '</div>' : '') +
+        '</div>';
+    },
+
+    claimPresents: function (cids) {
+      var r = Store.claimPresents(cids);
+      if (!r.ok) { UI.toast(r.error); return; }
+      Sfx.play('join');
+      var parts = [];
+      if (r.coins) parts.push('+' + r.coins.toLocaleString() + '🪙');
+      if (r.items.length) parts.push(r.items.join('、'));
+      UI.toast('プレゼントを受け取りました' + (parts.length ? '：' + parts.join(' / ') : ''));
+      UI.renderHeader();
+      UI.refreshBadges();
+      Store.loadPresents().then(function (list) { UI._renderPresents(list); });
+    },
+
+    /** 運営プレゼント送信フォーム（公式アカウントのみ） */
+    openPresentForm: function () {
+      if (!Store.isFounder(Store.currentUser)) return;
+
+      var iconOpts = Icon.list().filter(function (i) { return i.price > 0; })
+        .map(function (i) { return '<option value="icon:' + i.id + '">🎨 ' + esc(i.name) + '（' + i.price.toLocaleString() + '）</option>'; }).join('');
+      var titleOpts = Title.list().filter(function (t) { return t.price > 0; })
+        .map(function (t) {
+          var nm = t.song ? '好きな曲は' : t.name;
+          return '<option value="title:' + t.id + '">🏷️ ' + esc(nm) + '（' + t.price.toLocaleString() + '）</option>';
+        }).join('');
+      var gearOpts = Gear.allIds().map(function (id) {
+        var f = Gear.findAny(id);
+        return f && f.item.price ? '<option value="gear:' + f.item.id + '">' + esc(f.item.icon + ' ' + f.item.name) + '（' + f.item.price.toLocaleString() + '）</option>' : '';
+      }).join('');
+
+      var html =
+        '<div class="gift-form">' +
+        '<label class="field"><span>宛先（ALL＝全員 / ユーザー名）</span>' +
+          '<input id="gift-to" maxlength="16" value="ALL" placeholder="ALL または ユーザー名"></label>' +
+        '<label class="field"><span>タイトル（30文字まで）</span>' +
+          '<input id="gift-title" maxlength="30" placeholder="🎉 公開記念プレゼント"></label>' +
+        '<label class="field"><span>メッセージ（200文字まで）</span>' +
+          '<textarea id="gift-msg" maxlength="200" rows="3" placeholder="あそんでくれてありがとう！"></textarea></label>' +
+        '<div class="gift-form-row">' +
+          '<label class="field"><span>コイン（0〜100,000）</span><input id="gift-coins" type="number" min="0" max="100000" value="500"></label>' +
+          '<label class="field"><span>コインの種類</span><select id="gift-coin-type"><option value="coins">配布コイン</option><option value="earned">プレイ獲得コイン（＋）</option></select></label>' +
+        '</div>' +
+        '<label class="field"><span>アイテム（任意・1つ）</span><select id="gift-item"><option value="">なし</option>' +
+          '<optgroup label="🎨 アイコン">' + iconOpts + '</optgroup>' +
+          '<optgroup label="🏷️ 称号">' + titleOpts + '</optgroup>' +
+          '<optgroup label="⚔️ 装備">' + gearOpts + '</optgroup></select></label>' +
+        '<p class="muted tiny" id="gift-form-msg"></p>' +
+        '</div>';
+
+      UI.modal({
+        title: '🎁 運営プレゼントを送る',
+        html: html,
+        actions: [
+          { label: '送信する', cls: 'btn-primary', onClick: function () { UI._sendPresent(); } },
+          { label: 'キャンセル', cls: 'btn-ghost', onClick: function () { UI.openPresents(); } }
+        ]
+      });
+    },
+
+    _sendPresent: function () {
+      var to = $('gift-to') ? $('gift-to').value.trim() : 'ALL';
+      var title = $('gift-title') ? $('gift-title').value.trim() : '';
+      var msg = $('gift-msg') ? $('gift-msg').value.trim() : '';
+      var coins = $('gift-coins') ? $('gift-coins').value : 0;
+      var coinType = $('gift-coin-type') ? $('gift-coin-type').value : 'coins';
+      var item = $('gift-item') ? $('gift-item').value : '';
+      var msgEl = $('gift-form-msg');
+
+      if (!title) { if (msgEl) msgEl.textContent = 'タイトルを入れてください'; return; }
+
+      var draft = {
+        title: title, message: msg, coins: Number(coins) || 0, coinType: coinType,
+        iconId: '', titleId: '', gearId: '', gearUses: Gear.USES_PER_BUY
+      };
+      if (item.indexOf('icon:') === 0) draft.iconId = item.slice(5);
+      else if (item.indexOf('title:') === 0) draft.titleId = item.slice(6);
+      else if (item.indexOf('gear:') === 0) draft.gearId = item.slice(5);
+
+      if (msgEl) msgEl.textContent = '送信中…';
+      Store.sendPresent(to, draft).then(function (r) {
+        Sfx.play('win');
+        UI.toast('プレゼントを送りました（' + (String(to).toUpperCase() === 'ALL' ? '全員' : '@' + to) + '）');
+        UI.openPresents();
+      }).catch(function (e) {
+        if (msgEl) msgEl.textContent = e && e.message ? e.message : '送信できませんでした';
+      });
+    },
+
+    /* ---------- 📋 ミッション ---------- */
+    openMissions: function (tab) {
+      UI._missionTab = tab === 'monthly' ? 'monthly' : (tab || UI._missionTab || 'daily');
+      var t = UI._missionTab;
+      var state = Store.missionsState();
+      var canDaily = state.daily.items.filter(function (i) { return i.claimable; }).length;
+      var canMonthly = state.monthly.items.filter(function (i) { return i.claimable; }).length;
+
+      var html = '<div class="mission-tabs">' +
+        '<button class="mtab' + (t === 'daily' ? ' is-on' : '') + '" data-mtab="daily">📅 デイリー' +
+          (canDaily ? ' <span class="mtab-badge">' + canDaily + '</span>' : '') + '</button>' +
+        '<button class="mtab' + (t === 'monthly' ? ' is-on' : '') + '" data-mtab="monthly">🗓️ マンスリー' +
+          (canMonthly ? ' <span class="mtab-badge">' + canMonthly + '</span>' : '') + '</button>' +
+        '</div>';
+
+      var s = state[t];
+      html += '<p class="muted tiny mission-period">' +
+        (t === 'daily' ? '今日（' : '今月（') + s.label + '）のミッション。' +
+        (t === 'daily' ? '日付が変わるとリセットされます。' : '月が変わるとリセットされます。') + '</p>';
+      html += '<div class="mission-list">';
+      s.items.forEach(function (it) {
+        var pct = Math.round(it.progress / it.target * 100);
+        var btn;
+        if (it.claimed) btn = '<span class="mission-done">受取済み</span>';
+        else if (it.claimable) btn = '<button class="btn btn-sm btn-primary" data-claim-mission="' + t + '|' + it.id + '">受け取る</button>';
+        else btn = '<span class="mission-lock">' + it.progress.toLocaleString() + ' / ' + it.target.toLocaleString() + '</span>';
+        html += '<div class="mission-card' + (it.claimable ? ' is-ready' : '') + (it.claimed ? ' is-claimed' : '') + '">' +
+          '<div class="mission-head"><span class="mission-icon">' + it.icon + '</span>' +
+            '<span class="mission-name"><b>' + esc(it.name) + '</b>' +
+            '<small>' + esc(it.fieldLabel) + ' ・ 報酬 +' + it.reward.toLocaleString() + '🪙</small></span>' + btn + '</div>' +
+          '<div class="mission-bar"><span style="width:' + pct + '%"></span></div></div>';
+      });
+      html += '</div>';
+      html += '<p class="muted tiny">報酬は受け取ると所持コイン（プレイ獲得コインにも）に加算されます。</p>';
+
+      UI.modal({ title: '📋 ミッション', html: html, actions: [{ label: 'とじる', cls: 'btn-ghost' }] });
+
+      Array.prototype.forEach.call(document.querySelectorAll('[data-mtab]'), function (b) {
+        b.addEventListener('click', function () { UI.openMissions(b.getAttribute('data-mtab')); });
+      });
+      Array.prototype.forEach.call(document.querySelectorAll('[data-claim-mission]'), function (b) {
+        b.addEventListener('click', function () {
+          var p = b.getAttribute('data-claim-mission').split('|');
+          var r = Store.claimMission(p[0], p[1]);
+          if (!r.ok) { UI.toast(r.error); return; }
+          Sfx.play('levelup');
+          UI.toast('ミッション達成！ +' + r.reward.toLocaleString() + '🪙 を受け取りました');
+          UI.renderHeader();
+          UI.refreshBadges();
+          UI.openMissions(p[0]);
+        });
+      });
     },
 
     /* ---------- 称号（ショップ内） ---------- */
@@ -1112,6 +1355,15 @@
     /* ---------- small bindings ---------- */
     bindStatic: function () {
       var self = this;
+
+      // 🎁 プレゼントボックス / 📋 ミッション
+      ['btn-presents-hdr', 'btn-presents'].forEach(function (id) {
+        var b = $(id);
+        if (b) b.addEventListener('click', function () { self.openPresents(); });
+      });
+      var mBtn = $('btn-missions');
+      if (mBtn) mBtn.addEventListener('click', function () { self.openMissions(); });
+
       var sound = $('btn-sound');
       if (sound) {
         sound.addEventListener('click', function () {

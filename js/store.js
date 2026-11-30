@@ -235,7 +235,9 @@
         ownedTitles: [],
         equippedTitle: '',
         favoriteSong: '',
-        titleUpdatedAt: 0
+        titleUpdatedAt: 0,
+        claimedPresents: [],
+        missions: freshMissionData()
       },
       friends: [],
       settings: { muted: false, genre: 'daily', customTheme: '', customWords: [] }
@@ -243,6 +245,14 @@
   }
 
   function signMap(ok, extra) { return Object.assign({ ok: ok }, extra || {}); }
+
+  /* ---------------- ミッション / プレゼントの初期値 ---------------- */
+  function freshPeriod(kind) {
+    return { key: Mission.periodKey(kind), play: 0, win: 0, acc95: 0, xp: 0, claimed: [] };
+  }
+  function freshMissionData() {
+    return { daily: freshPeriod('daily'), monthly: freshPeriod('monthly') };
+  }
 
   function hashString(rec) {
     return rec.algo + '$' + rec.iter + '$' + rec.salt + '$' + rec.hash;
@@ -360,6 +370,8 @@
       titleUpdatedAt: p.titleUpdatedAt || 0,
       gearUses: p.gearUses || {},
       gearUsesAt: p.gearUsesAt || 0,
+      missions: p.missions || freshMissionData(),
+      claimedPresents: p.claimedPresents || [],
       schoolCode: p.schoolCode || '',
       schoolName: p.schoolName || '',
       friends: friendsToMap(),
@@ -451,6 +463,9 @@
     if (!Title.find(data.profile.equippedTitle)) data.profile.equippedTitle = '';
     if (typeof data.profile.favoriteSong !== 'string') data.profile.favoriteSong = '';
     if (typeof data.profile.titleUpdatedAt !== 'number') data.profile.titleUpdatedAt = 0;
+    if (!Array.isArray(data.profile.claimedPresents)) data.profile.claimedPresents = [];
+    if (!data.profile.missions || typeof data.profile.missions !== 'object') data.profile.missions = freshMissionData();
+    ensureMissions();
 
     if (isFounder(acc.users[key].u)) {
       data.profile.founder = true;
@@ -780,6 +795,34 @@
       }
     }
     if (c.friends) { if (mergeFriendsMap(c.friends)) changed = true; }
+
+    // ミッションの進捗（同じ期間ならカウントは大きい方、受取済みは合流）
+    if (c.missions && typeof c.missions === 'object') {
+      ensureMissions();
+      ['daily', 'monthly'].forEach(function (kind) {
+        var local = p.missions[kind];
+        var remote = c.missions[kind];
+        if (!remote || typeof remote !== 'object' || remote.key !== local.key) return;
+        ['play', 'win', 'acc95', 'xp'].forEach(function (f) {
+          var rv = Math.max(0, Math.round(Number(remote[f]) || 0));
+          if (rv > local[f]) { local[f] = rv; changed = true; }
+        });
+        if (Array.isArray(remote.claimed)) {
+          remote.claimed.forEach(function (id) {
+            if (typeof id === 'string' && local.claimed.indexOf(id) < 0) { local.claimed.push(id); changed = true; }
+          });
+        }
+      });
+    }
+
+    // 受取済みプレゼント（合流）
+    if (Array.isArray(c.claimedPresents)) {
+      if (!Array.isArray(p.claimedPresents)) p.claimedPresents = [];
+      c.claimedPresents.forEach(function (id) {
+        if (typeof id === 'string' && p.claimedPresents.indexOf(id) < 0) { p.claimedPresents.push(id); changed = true; }
+      });
+    }
+
     if (changed) save();
     return changed;
   }
@@ -1233,6 +1276,199 @@
     };
   }
 
+  /* ---------------- ミッション（デイリー / マンスリー） ---------------- */
+  /** 期間が変わっていたらリセット（日付・月が変わると自動で戻る） */
+  function ensureMissions() {
+    if (!data || !data.profile) return freshMissionData();
+    var p = data.profile;
+    if (!p.missions || typeof p.missions !== 'object') p.missions = freshMissionData();
+    ['daily', 'monthly'].forEach(function (kind) {
+      var cur = p.missions[kind];
+      var key = Mission.periodKey(kind);
+      if (!cur || typeof cur !== 'object' || cur.key !== key) {
+        p.missions[kind] = freshPeriod(kind);
+        return;
+      }
+      ['play', 'win', 'acc95', 'xp'].forEach(function (f) {
+        if (typeof cur[f] !== 'number' || cur[f] < 0) cur[f] = 0;
+      });
+      if (!Array.isArray(cur.claimed)) cur.claimed = [];
+    });
+    return p.missions;
+  }
+
+  /** 画面用の状態（種類・進捗・達成・受取済み） */
+  function missionsState() {
+    var m = ensureMissions();
+    var out = {};
+    ['daily', 'monthly'].forEach(function (kind) {
+      var period = m[kind];
+      out[kind] = {
+        kind: kind,
+        key: period.key,
+        label: Mission.periodLabel(kind, period.key),
+        items: Mission.list(kind).map(function (def) {
+          var progress = Math.min(def.target, Math.round(period[def.field] || 0));
+          var claimed = period.claimed.indexOf(def.id) >= 0;
+          return {
+            id: def.id, name: def.name, icon: def.icon, field: def.field, fieldLabel: Mission.fieldLabel(def.field),
+            target: def.target, reward: def.reward, progress: progress,
+            done: progress >= def.target, claimed: claimed,
+            claimable: progress >= def.target && !claimed
+          };
+        })
+      };
+    });
+    return out;
+  }
+
+  /** 受け取れるミッションの数（バッジ用） */
+  function missionClaimableCount() {
+    var s = missionsState();
+    var n = 0;
+    ['daily', 'monthly'].forEach(function (kind) {
+      s[kind].items.forEach(function (it) { if (it.claimable) n += 1; });
+    });
+    return n;
+  }
+
+  /** 練習・対戦の終了ごとに進捗を加算 */
+  function trackMissions(ev) {
+    if (!data || !data.profile || !ev) return;
+    var m = ensureMissions();
+    ['daily', 'monthly'].forEach(function (kind) {
+      var per = m[kind];
+      if (ev.play) per.play += Math.max(0, Math.round(ev.play));
+      if (ev.win) per.win += Math.max(0, Math.round(ev.win));
+      if (ev.acc95) per.acc95 += 1;
+      if (ev.xp) per.xp += Math.max(0, Math.round(ev.xp));
+    });
+    save(); pushCloud(1200);
+  }
+
+  /** ミッション報酬の受け取り（coins と earnedCoins の両方に加算） */
+  function claimMission(kind, id) {
+    if (!data || !data.profile) return { ok: false, error: 'ログインしてください' };
+    var def = Mission.find(kind, id);
+    if (!def) return { ok: false, error: 'ミッションが見つかりません' };
+    var m = ensureMissions();
+    var per = m[kind];
+    if (per.claimed.indexOf(id) >= 0) return { ok: false, error: '受け取り済みです' };
+    if ((per[def.field] || 0) < def.target) return { ok: false, error: 'まだ達成していません' };
+    per.claimed.push(id);
+    addCoins(def.reward);   // プレイ達成なので coins / earnedCoins の両方へ
+    return { ok: true, reward: def.reward, coins: data.profile.coins, mission: def };
+  }
+
+  /* ---------------- プレゼントボックス ---------------- */
+  function presentsUserKey() {
+    var key = sessionName || sessionUser();
+    if (!key) return '';
+    return keyUser(accountName()) || key;
+  }
+
+  /** 全員向け（/presents/global）と個人向け（/presents/users/{username}）を取得 */
+  function loadPresents() {
+    var uk = presentsUserKey();
+    if (!uk || !data) return Promise.resolve([]);
+    return Promise.all([
+      cloudGet('presents/global').catch(function () { return null; }),
+      cloudGet('presents/users/' + uk).catch(function () { return null; })
+    ]).then(function (res) {
+      var claimed = Array.isArray(data.profile.claimedPresents) ? data.profile.claimedPresents : [];
+      var out = [];
+      function add(map, scope) {
+        if (!map || typeof map !== 'object') return;
+        Object.keys(map).forEach(function (id) {
+          var g = Present.clean(map[id], '');
+          if (Present.isEmpty(g) && !g.message) return;   // 中身のないものは無視
+          g.id = id;
+          g.cid = scope + ':' + id;
+          g.scope = scope;
+          g.claimed = claimed.indexOf(g.cid) >= 0;
+          out.push(g);
+        });
+      }
+      add(res[0], 'global');
+      add(res[1], 'user');
+      out.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+      data._presents = out;
+      return out;
+    }).catch(function () { return []; });
+  }
+
+  /** 選んだプレゼントを受け取る（まとめて可） */
+  function claimPresents(cids) {
+    if (!data || !data.profile) return { ok: false, error: 'ログインしてください' };
+    var all = data._presents || [];
+    var targets = all.filter(function (g) { return cids.indexOf(g.cid) >= 0 && !g.claimed; });
+    if (!targets.length) return { ok: false, error: '受け取れるプレゼントがありません' };
+
+    var p = data.profile;
+    if (!Array.isArray(p.claimedPresents)) p.claimedPresents = [];
+    if (!Array.isArray(p.ownedIcons) || !p.ownedIcons.length) p.ownedIcons = defaultIcons();
+    if (!Array.isArray(p.ownedTitles)) p.ownedTitles = [];
+    if (!Array.isArray(p.owned)) p.owned = defaultOwned();
+    if (!p.gearUses || typeof p.gearUses !== 'object') p.gearUses = {};
+
+    var gotGear = false;
+    var coinsGained = 0;
+    var items = [];
+
+    targets.forEach(function (g) {
+      if (g.coins) {
+        p.coins = Math.round((p.coins || 0) + g.coins);
+        if (g.coinType === 'earned') p.earnedCoins = Math.round((p.earnedCoins || 0) + g.coins);
+        coinsGained += g.coins;
+      }
+      if (g.iconId && Icon.find(g.iconId) && p.ownedIcons.indexOf(g.iconId) < 0) {
+        p.ownedIcons.push(g.iconId);
+        items.push('🎨 ' + Icon.find(g.iconId).name);
+      }
+      if (g.titleId && Title.find(g.titleId) && p.ownedTitles.indexOf(g.titleId) < 0) {
+        p.ownedTitles.push(g.titleId);
+        items.push('🏷️ ' + Title.text(g.titleId, ''));
+      }
+      if (g.gearId) {
+        var f = Gear.findAny(g.gearId);
+        if (f) {
+          if (p.owned.indexOf(g.gearId) < 0) p.owned.push(g.gearId);
+          var left = typeof p.gearUses[g.gearId] === 'number' ? p.gearUses[g.gearId] : 0;
+          p.gearUses[g.gearId] = left + (g.gearUses || Gear.USES_PER_BUY);
+          gotGear = true;
+          items.push(f.item.icon + ' ' + f.item.name);
+        }
+      }
+      p.claimedPresents.push(g.cid);
+      g.claimed = true;
+    });
+
+    if (gotGear) p.gearUsesAt = Date.now();
+    save(); pushCloud(800);
+    return { ok: true, count: targets.length, coins: coinsGained, items: items, balance: p.coins };
+  }
+
+  /** 運営（公式アカウント）からのプレゼント送信 */
+  function sendPresent(target, draft) {
+    if (!data || !data.profile) return Promise.reject(new Error('ログインしてください'));
+    if (!isFounder(accountName())) return Promise.reject(new Error('プレゼントを送れるのは運営アカウントだけです'));
+    var g = Present.clean(draft, accountName());
+    if (Present.isEmpty(g)) return Promise.reject(new Error('コインかアイテムを1つ以上選んでください'));
+
+    var id = Present.randomId();
+    var path;
+    if (String(target || '').toUpperCase() === 'ALL') {
+      path = 'presents/global/' + id;
+    } else {
+      var u = normUser(target);
+      if (!u || u.length < 2) return Promise.reject(new Error('宛先のユーザー名を入れてください'));
+      path = 'presents/users/' + keyUser(u) + '/' + id;
+    }
+    return cloudWrite(path, g, 'PUT').then(function () {
+      return { ok: true, id: id, path: path, gift: g };
+    });
+  }
+
   /* ---------------- カスタムお題 ---------------- */
   function setCustomGenre(theme, words) {
     if (!data) return { ok: false };
@@ -1492,6 +1728,17 @@
     gearUses: gearUses,
     useBattleGear: useBattleGear,
     rollGacha: rollGacha,
+
+    /* ミッション */
+    missionsState: missionsState,
+    missionClaimableCount: missionClaimableCount,
+    trackMissions: trackMissions,
+    claimMission: claimMission,
+
+    /* プレゼントボックス */
+    loadPresents: loadPresents,
+    claimPresents: claimPresents,
+    sendPresent: sendPresent,
     joinSchool: joinSchool,
     leaveSchool: leaveSchool,
     setCustomGenre: setCustomGenre,

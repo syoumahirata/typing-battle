@@ -6,7 +6,7 @@
 
 ![TYPE BATTLE](preview.png)
 
-スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png) / [ショップ](screenshots/shop.png) / [ガチャ](screenshots/gacha.png) / [アイコン](screenshots/icons.png) / [対戦のアイコン](screenshots/icons-battle.png) / [装備の破損](screenshots/gear-durability.png) / [校内ランキング](screenshots/school.png) / [学校コード未登録のエラー](screenshots/school-error.png) / [称号](screenshots/titles.png) / [じぶんで指定](screenshots/custom-theme.png) / [新規登録ボーナス](screenshots/welcome-modal.png) / [新規登録ボーナスとショップ](screenshots/welcome-coins.png) / [限定称号（プレイ獲得コイン専用）](screenshots/welcome-coins-titles.png) / [アカウント削除](screenshots/account-delete.png)
+スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png) / [ショップ](screenshots/shop.png) / [ガチャ](screenshots/gacha.png) / [プレゼントボックス](screenshots/presents.png) / [ミッション](screenshots/missions.png) / [アイコン](screenshots/icons.png) / [対戦のアイコン](screenshots/icons-battle.png) / [装備の破損](screenshots/gear-durability.png) / [校内ランキング](screenshots/school.png) / [学校コード未登録のエラー](screenshots/school-error.png) / [称号](screenshots/titles.png) / [じぶんで指定](screenshots/custom-theme.png) / [新規登録ボーナス](screenshots/welcome-modal.png) / [新規登録ボーナスとショップ](screenshots/welcome-coins.png) / [限定称号（プレイ獲得コイン専用）](screenshots/welcome-coins-titles.png) / [アカウント削除](screenshots/account-delete.png)
 
 ---
 
@@ -84,6 +84,8 @@ typing-battle-game/          ← リポジトリのルート
 │  ├─ icons.js           アイコン（アバター）カタログ＝すべてオリジナルのインラインSVG
 │  ├─ titles.js          称号カタログ（20種＋好きな曲3色＋ミセスファン3色）
 │  ├─ gacha.js           ガチャ（アイコン/称号/装備）の重み付き抽選と提供割合
+│  ├─ missions.js        デイリー / マンスリー ミッションの定義
+│  ├─ presents.js        プレゼントボックス（報酬）の整形・表示ヘルパー
 │  ├─ custom.js          「じぶんで指定」お題のキーワード生成（辞書＋Wikipedia）
 │  └─ （store.js 内）    学校コード・校内ランキング（/schools）
 │  ├─ sfx.js             Web Audio の効果音（外部ファイルなし・ミュート可）
@@ -202,6 +204,35 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 - **装備**は当たるたびに `ownedGear` に入り、その装備の残り使用回数 `gearUses` が **+5回**（重複でも積み上がる）。
 - 抽選は `js/gacha.js`、コインの増減と保存は `js/store.js` の `Store.rollGacha()` が1回のトランザクションで行います（演出は `js/ui.js`）。
 - **確認ポップアップ**: 1回／5連のボタンを押すと、その場ではコインを減らさず「〇〇ガチャを1回（〇〇〇コイン）引きますか？」と確認し、「引く！」で抽選、「キャンセル」で何もしません。
+
+## 🎁 プレゼントボックス
+
+ヘッダーの **🎁** ボタン（未受取の赤いバッジ付き）と、ホームの **「🎁 プレゼントボックス」** から開きます。
+
+- 保存場所は Firebase RTDB の **`/presents/global/{giftId}`**（全員向け）と **`/presents/users/{username}/{giftId}`**（個人向け）。中身は `title` / `message` / `coins` / `coinType`（`coins`＝配布コイン、`earned`＝プレイ獲得コイン）/ `iconId` / `titleId` / `gearId` / `gearUses` / `from` / `at`。
+- 未受取のものは **「受け取る」** または **「まとめて受け取る」** で獲得。コインは `coins`（`coinType: earned` なら `earnedCoins` にも）・アイコン・称号・装備（残り使用回数 `gearUses`）に反映されます。
+- 受取済み ID はユーザーの `claimedPresents`（`global:{id}` / `user:{id}`）に保存し、Firebase と LocalStorage の両方に同期します（受取済みは「受取済み」欄にまとめて表示）。
+- 上部の **「🎁 運営プレゼントを送る」** は **公式アカウント（`syoumahirata`）だけ** が使えます。宛先は `ALL`（全員）またはユーザー名、コイン（0〜100,000）・コイン種別・アイコン/称号/装備を1つ・タイトル・メッセージを指定して送信します。表示はすべて HTML エスケープして描画します。
+- サンプルとして **「🎉 公開記念プレゼント（+500コイン）」** を `/presents/global/` に置いてあります。
+
+## 📋 ミッション（デイリー / マンスリー）
+
+ホームの **「📋 ミッション」** カード（達成・未受取の赤いバッジ付き）から開きます。タブでデイリーとマンスリーを切り替えます。
+
+| 種別 | ミッション | 報酬 |
+|---|---|---|
+| 📅 デイリー | 練習を1回プレイ | +200🪙 |
+| 📅 デイリー | 練習か対戦を3回プレイ | +400🪙 |
+| 📅 デイリー | 正確率95%以上でクリア | +300🪙 |
+| 📅 デイリー | リアルタイム対戦で1勝 | +500🪙 |
+| 🗓️ マンスリー | 今月10回プレイ | +1,500🪙 |
+| 🗓️ マンスリー | 今月30回プレイ | +3,500🪙 |
+| 🗓️ マンスリー | 対戦で5勝 | +3,000🪙 |
+| 🗓️ マンスリー | 今月10,000 XP 獲得 | +2,500🪙 |
+
+- 進捗は練習・対戦が終わるたびに自動で加算（`play` / `win` / `acc95` / `xp`）。**デイリーは日付（YYYY-MM-DD）、マンスリーは月（YYYY-MM）が変わると自動でリセット** されます。
+- 達成すると「受け取る」ボタンが出て、受け取ると `coins` と `earnedCoins` の両方に加算されます（プレイ達成の報酬なので限定アイテムの購入にも使えます）。
+- 進捗と受取済みは `profile.missions`（`daily` / `monthly` の `key`・カウント・`claimed`）として Firebase と LocalStorage に保存。端末間では同じ期間のカウントを大きい方に合わせ、受取済みを合流させます。
 
 ## 🎨 アイコン（アバター）
 
