@@ -97,7 +97,12 @@
         return;
       }
       if (to === 'ranking') { UI.go('ranking'); return; }
-      if (to === 'home') { leaveBattle(); UI.go('home'); return; }
+      if (to === 'home') {
+        if (Game.running) Game.stop(false);
+        leaveBattle();
+        UI.go('home');
+        return;
+      }
     });
 
     var soloCard = document.querySelector('.mode-card.c-solo');
@@ -123,6 +128,7 @@
     document.body.classList.remove('mode-battle');
     UI.go('play');
     UI.countdown(function () {
+      if (UI.screen !== 'play') return;
       Game.startSolo({ genre: Store.settings.genre, duration: duration });
       focusCapture();
     });
@@ -358,6 +364,7 @@
       if ($('hp-foe-name')) $('hp-foe-name').textContent = (battle.opponent && battle.opponent.name) || 'RIVAL';
     }
     UI.countdown(function () {
+      if (UI.screen !== 'play') return;
       Game.startBattle({
         role: opts.role,
         link: battle.link,
@@ -467,6 +474,7 @@
           battle.starting = true;
           UI.go('play');
           UI.countdown(function () {
+            if (UI.screen !== 'play') return;
             Game.startBattle({
               role: 'host',
               link: battle.link,
