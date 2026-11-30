@@ -73,6 +73,9 @@
     // ランキングの「自分」カードは開くたび更新
     UI.renderRanking();
 
+    // ?addFriend=... で自動追加
+    try { handleAddFriendParam(); } catch (e) {}
+
     var status = $('net-status');
     if (status) {
       status.textContent = Net.peerReady()
@@ -503,6 +506,62 @@
         UI.copy(Store.profile.id, 'フレンドコードをコピーしました');
       });
     }
+
+    ['btn-home-qr', 'btn-rank-qr'].forEach(function (id) {
+      var b = $(id);
+      if (b) b.addEventListener('click', showMyQR);
+    });
+  }
+
+  function showMyQR() {
+    var card = Store.encodeCard(Store.selfCard());
+    var url = location.origin + location.pathname + '?addFriend=' + encodeURIComponent(card);
+    UI.qrModal(url, Store.profile.id);
+  }
+
+  /* URLの ?addFriend=... で自動追加 */
+  function handleAddFriendParam() {
+    var v = '';
+    try { v = new URLSearchParams(location.search).get('addFriend') || ''; } catch (e) { return; }
+    if (!v) return;
+
+    function clean() {
+      try {
+        var u = new URL(location.href);
+        u.searchParams.delete('addFriend');
+        history.replaceState({}, '', u.pathname + (u.search || '') + u.hash);
+      } catch (e) {}
+    }
+    function report(txt) { UI.toast(txt); clean(); }
+
+    var card = Store.decodeCard(v);
+
+    if (!card) {
+      var local = Store.userCardFor(v);
+      if (local) {
+        var lr = Store.addFriend(local);
+        UI.renderRanking();
+        report(lr.ok ? (lr.updated ? 'フレンド情報を更新しました' : 'フレンドに追加しました ✓') : lr.reason);
+        return;
+      }
+      report('フレンド情報を読み取れませんでした');
+      return;
+    }
+
+    if (card.xp === null || card.xp === undefined) {
+      Net.fetchCard(card.id, 7000).then(function (c) {
+        var r = Store.addFriend(c);
+        UI.renderRanking();
+        report(r.ok ? 'フレンドに追加しました ✓' : r.reason);
+      }).catch(function () {
+        report('相手が見つかりませんでした（アプリを開いている必要があります）');
+      });
+      return;
+    }
+
+    var r2 = Store.addFriend(card);
+    UI.renderRanking();
+    report(r2.ok ? (r2.updated ? 'フレンド情報を更新しました ✓' : 'フレンドに追加しました ✓') : r2.reason);
   }
 
   function bindFriendForm(formId, inputId, msgId) {

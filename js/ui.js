@@ -217,7 +217,51 @@
       step();
     },
 
-    /* ---------- modal / toast ---------- */
+    /* ---------- QR ---------- */
+  qrModal: function (url, code) {
+    var ok = typeof global.qrcode === 'function';
+    var html = '<p class="muted small">友達にこのQRコードを読み取ってもらうと、フレンド追加画面が開きます。</p>' +
+      '<div class="qr-wrap" id="qr-wrap">' + (ok ? '<canvas id="qr-canvas" class="qr-canvas"></canvas>' : '<p>QRコードを生成できませんでした</p>') + '</div>' +
+      '<p class="qr-code-text">' + esc(code) + '</p>';
+
+    this.modal({
+      title: '友達追加QRコード',
+      html: html,
+      actions: [
+        { label: 'URLをコピー', onClick: function () { UI.copy(url, '追加用URLをコピーしました'); } },
+        { label: 'とじる', cls: 'btn-primary' }
+      ]
+    });
+
+    if (!ok) return;
+    var canvas = $('qr-canvas');
+    if (!canvas) return;
+    try {
+      var qr = global.qrcode(0, 'M');
+      qr.addData(url);
+      qr.make();
+      var n = qr.getModuleCount();
+      var cell = Math.max(3, Math.floor(620 / n));
+      var size = n * cell;
+      canvas.width = size;
+      canvas.height = size;
+      canvas.style.width = '100%';
+      canvas.style.maxWidth = '260px';
+      var ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, size, size);
+      ctx.fillStyle = '#0b0a1a';
+      for (var r = 0; r < n; r++) {
+        for (var c = 0; c < n; c++) {
+          if (qr.isDark(r, c)) ctx.fillRect(c * cell, r * cell, cell, cell);
+        }
+      }
+    } catch (e) {
+      canvas.parentNode.innerHTML = '<p class="muted small">QRコードを生成できませんでした</p>';
+    }
+  },
+
+  /* ---------- modal / toast ---------- */
     modal: function (opts) {
       var box = $('modal');
       var title = $('modal-title');

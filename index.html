@@ -130,7 +130,10 @@
               <span class="sb-label">あなたのフレンドコード</span>
               <strong id="home-code">--------</strong>
             </div>
-            <button class="btn btn-ghost btn-sm" id="btn-home-copy-code">コピー</button>
+            <div class="mc-actions">
+              <button class="btn btn-ghost btn-sm" id="btn-home-copy-code">コピー</button>
+              <button class="btn btn-primary btn-sm" id="btn-home-qr">QRで追加</button>
+            </div>
           </div>
           <form id="home-add-form" class="add-form" autocomplete="off">
             <input id="home-friend-input" class="friend-input" placeholder="ユーザー名 か フレンドコード（8文字）" aria-label="フレンドコードまたはユーザー名">
@@ -295,6 +298,7 @@
           <div class="sb-actions">
             <button class="btn btn-ghost btn-sm" id="btn-copy-fc">コードをコピー</button>
             <button class="btn btn-primary btn-sm" id="btn-share-card">スコアカードをコピー</button>
+            <button class="btn btn-ghost btn-sm" id="btn-rank-qr">QRで追加</button>
           </div>
         </div>
       </div>
@@ -346,6 +350,7 @@
 <input id="capture" class="capture" type="text" inputmode="latin" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" aria-hidden="true" tabindex="-1">
 
 <script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
 <script src="js/romaji.js"></script>
 <script src="js/words.js"></script>
 <script src="js/sfx.js"></script>

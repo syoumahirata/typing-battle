@@ -443,6 +443,11 @@ main{width:min(1060px,100% - 32px);margin:0 auto;flex:1;padding-bottom:40px}
 @keyframes cdPop{0%{transform:scale(.4);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
 .cd-text{margin-top:12px;font-family:var(--mono);font-size:12px;letter-spacing:.3em;color:var(--ink-dim)}
 
+.qr-wrap{display:grid;place-items:center;margin:16px 0 8px}
+.qr-canvas{display:block;width:100%;max-width:260px;height:auto;border-radius:12px;background:#fff;padding:8px;image-rendering:pixelated}
+.qr-code-text{font-family:var(--mono);font-size:10.5px;word-break:break-all;color:var(--ink-mute);text-align:center;line-height:1.6}
+.mc-actions{display:flex;gap:6px;flex-wrap:wrap}
+
 /* ---------- modal / toast ---------- */
 .modal{position:fixed;inset:0;z-index:70;display:grid;place-items:center;padding:20px;background:rgba(6,5,14,.72);backdrop-filter:blur(4px)}
 .modal[hidden]{display:none}
