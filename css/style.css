@@ -172,6 +172,11 @@ main{width:min(1060px,100% - 32px);margin:0 auto;flex:1;padding-bottom:40px}
   color:#fff;border-color:transparent;box-shadow:0 10px 24px -12px var(--violet);
 }
 .home-foot{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:6px}
+.howto{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:22px}
+.how{padding:16px 16px 14px;border-radius:16px;background:rgba(255,255,255,.03);border:1px solid var(--line)}
+.how-n{font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:var(--violet-2)}
+.how b{display:block;font-size:13.5px;margin:6px 0 5px}
+.how p{margin:0;font-size:11.5px;line-height:1.75;color:var(--ink-mute)}
 .tip{font-size:11.5px;color:var(--ink-mute);line-height:1.8;border-left:2px solid rgba(124,92,255,.5);padding-left:12px}
 .tip b{color:var(--ink-dim);margin-right:6px}
 
@@ -486,6 +491,7 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
   .mode-card.c-rank{grid-column:span 2;min-height:auto}
   .connect-grid{grid-template-columns:1fr}
   .home-foot{grid-template-columns:1fr}
+  .howto{grid-template-columns:1fr}
 }
 @media (max-width:620px){
   main,.topbar{width:calc(100% - 24px)}

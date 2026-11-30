@@ -119,6 +119,8 @@
 
   function startSolo(duration) {
     Sfx.init();
+    document.body.classList.add('mode-solo');
+    document.body.classList.remove('mode-battle');
     UI.go('play');
     UI.countdown(function () {
       Game.startSolo({ genre: Store.settings.genre, duration: duration });
@@ -348,6 +350,8 @@
 
   function beginBattle(opts) {
     if (!battle.link) { UI.toast('接続がありません'); return; }
+    document.body.classList.add('mode-battle');
+    document.body.classList.remove('mode-solo');
     UI.go('play');
     if ($('battle-head')) {
       if ($('hp-me-name')) $('hp-me-name').textContent = Store.profile.name;
