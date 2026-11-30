@@ -24,6 +24,7 @@
         : '好きなユーザー名とパスワードだけでOK（メール不要）';
     }
     if ($('auth-pass2-wrap')) $('auth-pass2-wrap').hidden = mode !== 'signup';
+    if ($('auth-nick-wrap')) $('auth-nick-wrap').hidden = mode !== 'signup';
     if ($('auth-submit')) $('auth-submit').textContent = mode === 'login' ? 'ログイン' : 'アカウントを作成してはじめる';
     if ($('auth-switch-text')) {
       $('auth-switch-text').textContent = mode === 'login' ? 'はじめての人はアカウント作成' : 'アカウントをお持ちの方はログイン';
@@ -56,11 +57,12 @@
     var u = $('auth-user').value;
     var p = $('auth-pass').value;
     var p2 = $('auth-pass2') ? $('auth-pass2').value : '';
+    var nick = $('auth-nick') ? $('auth-nick').value : '';
 
     showError('');
     busy(true);
 
-    var p1 = mode === 'login' ? Store.login(u, p) : Store.signup(u, p, p2);
+    var p1 = mode === 'login' ? Store.login(u, p) : Store.signup(u, p, p2, nick);
     p1.then(function (res) {
       busy(false);
       if (!res || !res.ok) {

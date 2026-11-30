@@ -34,6 +34,10 @@
         <span>ユーザー名</span>
         <input id="auth-user" name="username" maxlength="16" autocomplete="username" placeholder="例: syouma" required>
       </label>
+      <label class="field" id="auth-nick-wrap" hidden>
+        <span>ニックネーム（任意）</span>
+        <input id="auth-nick" name="nickname" maxlength="12" autocomplete="nickname" placeholder="未入力ならユーザー名">
+      </label>
       <label class="field">
         <span>パスワード</span>
         <input id="auth-pass" name="password" type="password" maxlength="64" autocomplete="current-password" placeholder="4文字以上" required>
@@ -71,6 +75,7 @@
         <span class="me-info">
           <b id="me-name">ゲスト</b>
           <small><i id="me-lv">Lv.1</i><span id="me-xp">0 XP</span></small>
+          <small class="me-at" id="me-user">@guest</small>
         </span>
       </button>
     </div>
@@ -121,6 +126,7 @@
         <button class="back" data-go="home">← もどる</button>
         <h1>リアルタイム対戦</h1>
         <p class="muted">ルームコードを友達に伝えて、同じコードで入室してもらおう。</p>
+        <p class="muted small" id="battle-me">あなた: ゲスト</p>
       </div>
 
       <div class="connect-grid">
@@ -249,6 +255,7 @@
           <div class="my-card-info">
             <input id="my-name-input" class="name-input" maxlength="12" aria-label="なまえ" placeholder="なまえ">
             <div class="my-card-meta">
+              <span id="rank-user">@guest</span>
               <span id="rank-lv">Lv.1</span>
               <span id="rank-xp">0 XP</span>
               <span id="rank-best">BEST 0 WPM</span>

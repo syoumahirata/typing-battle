@@ -175,9 +175,11 @@
     return Object.assign({ ok: ok }, extra || {});
   }
 
-  function signup(username, password, password2) {
+  function signup(username, password, password2, nickname) {
     var err = validate(username, password, password2, true);
     if (err) return Promise.resolve(signMap(false, { error: err }));
+
+    var nick = String(nickname || '').trim().slice(0, 12);
 
     var acc = loadAccounts();
     var key = keyUser(username);
@@ -192,6 +194,7 @@
     return hashPassword(password, salt, algo, iter).then(function (hash) {
       acc.users[key] = {
         u: normUser(username),
+        nick: nick,
         salt: salt,
         hash: hash,
         algo: algo,
@@ -200,7 +203,7 @@
       };
       writeJSON(ACC_KEY, acc);
 
-      var fresh = defaults(normUser(username));
+      var fresh = defaults(nick || normUser(username));
       if (isFounder(normUser(username))) {
         fresh.profile.founder = true;
         fresh.profile.xp = totalToReach(MAX_LEVEL);
@@ -248,7 +251,7 @@
       save();
     }
     if (!data.profile.id) data.profile.id = randomId(8);
-    if (!data.profile.name) data.profile.name = acc.users[key].u;
+    if (!data.profile.name) data.profile.name = acc.users[key].nick || acc.users[key].u;
     if (!Array.isArray(data.friends)) data.friends = [];
     if (!data.settings) data.settings = { muted: false, genre: 'daily' };
 
@@ -331,7 +334,20 @@
     if (!n) n = data.profile.id.slice(0, 3);
     data.profile.name = n;
     save();
+    // アカウント側にもニックネームを保存（別端末ではないが、データ初期化時の復元用）
+    var key = sessionName || sessionUser();
+    if (key) {
+      var acc = loadAccounts();
+      if (acc.users[key]) { acc.users[key].nick = n; writeJSON(ACC_KEY, acc); }
+    }
     return n;
+  }
+
+  function accountName() {
+    var key = sessionName || sessionUser();
+    if (!key) return '';
+    var acc = loadAccounts();
+    return (acc.users[key] && acc.users[key].u) || key;
   }
 
   function recordRun(stats) {
@@ -447,6 +463,7 @@
     isFounder: isFounder,
     addXp: addXp,
     setName: setName,
+    accountName: accountName,
     recordRun: recordRun,
     selfCard: selfCard,
     addFriend: addFriend,

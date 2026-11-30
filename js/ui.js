@@ -42,13 +42,17 @@
     renderHeader: function () {
       var p = Store.profile;
       var lv = Store.levelInfo(p.xp);
+      var acc = Store.accountName() || Store.currentUser || '';
       if ($('me-name')) $('me-name').textContent = p.name;
+      if ($('me-user')) $('me-user').textContent = '@' + acc;
       if ($('me-lv')) $('me-lv').textContent = 'Lv.' + lv.level;
       if ($('me-xp')) $('me-xp').textContent = p.xp.toLocaleString() + ' XP';
       if ($('me-avatar')) $('me-avatar').textContent = (p.name || 'ゲ').charAt(0);
 
       var meChip = $('btn-me');
-      if (meChip) meChip.title = 'ログイン中: @' + (Store.currentUser || '');
+      if (meChip) meChip.title = 'ログイン中: @' + acc;
+
+      if ($('battle-me')) $('battle-me').textContent = 'あなた: ' + p.name + '（@' + acc + '）';
 
       if ($('hero-lv')) {
         $('hero-lv').textContent = 'Lv.' + lv.level;
@@ -98,6 +102,7 @@
       var lv = Store.levelInfo(p.xp);
 
       if ($('my-name-input')) $('my-name-input').value = p.name;
+      if ($('rank-user')) $('rank-user').textContent = '@' + (Store.accountName() || Store.currentUser || '');
       if ($('rank-avatar')) $('rank-avatar').textContent = (p.name || 'ゲ').charAt(0);
       if ($('rank-lv')) $('rank-lv').textContent = 'Lv.' + lv.level;
       if ($('rank-xp')) $('rank-xp').textContent = p.xp.toLocaleString() + ' XP';
@@ -126,7 +131,7 @@
           (r.me ? ' <small style="color:var(--violet-2)">YOU</small>' : '') +
           (r.me && Store.isFounder(Store.currentUser) ? ' <span class="dev-badge"><span>👑</span><span class="dev-text">デベロッパ</span></span>' : '') +
           '</span>' +
-          '<span class="rk-meta">Lv.' + r.level + ' · ' + esc(r.id) + (r.wpm ? ' · BEST ' + r.wpm + ' WPM' : '') + '</span></span>' +
+          '<span class="rk-meta">Lv.' + r.level + ' · ' + (r.me ? '@' + esc(Store.accountName() || r.id) : esc(r.id)) + (r.wpm ? ' · BEST ' + r.wpm + ' WPM' : '') + '</span></span>' +
           '<span class="rk-xp">' + Number(r.xp).toLocaleString() + ' XP</span>';
         if (!r.me) {
           var del = document.createElement('button');
@@ -293,13 +298,22 @@
           self.modal({
             title: 'プロフィール',
             html: '<p style="font-size:11px;color:var(--ink-mute);font-family:var(--mono)">@' + esc(Store.currentUser || '') + '</p>' +
-                  '<p><b>' + esc(p.name) + '</b></p>' +
-                  '<p>Lv.' + lv.level + ' · ' + p.xp.toLocaleString() + ' XP</p>' +
-                  '<p>BEST ' + p.bestWpm + ' WPM · 最大コンボ ' + p.bestCombo + '</p>' +
-                  '<p>プレイ ' + p.plays + '回 · 勝ち ' + p.wins + ' / 負け ' + p.losses + '</p>' +
-                  '<p style="margin-top:12px;font-family:var(--mono)">フレンドコード: ' + esc(p.id) + '</p>',
+                  '<label class="field" style="margin-top:10px"><span>ニックネーム（表示名）</span>' +
+                  '<input id="profile-nick" maxlength="12" value="' + esc(p.name) + '"></label>' +
+                  '<p class="muted small" style="margin-top:6px">Lv.' + lv.level + ' · ' + p.xp.toLocaleString() + ' XP · BEST ' + p.bestWpm + ' WPM</p>' +
+                  '<p class="muted tiny">プレイ ' + p.plays + '回 · 勝ち ' + p.wins + ' / 負け ' + p.losses + '</p>' +
+                  '<p class="muted tiny" style="margin-top:10px;font-family:var(--mono)">フレンドコード: ' + esc(p.id) + '</p>',
             actions: [
-              { label: 'ランキングへ', cls: 'btn-primary', onClick: function () { self.go('ranking'); } },
+              {
+                label: '保存', cls: 'btn-primary', onClick: function () {
+                  var v = $('profile-nick') ? $('profile-nick').value : '';
+                  Store.setName(v);
+                  self.renderHeader();
+                  self.renderRanking();
+                  self.toast('ニックネームを保存しました');
+                }
+              },
+              { label: 'ランキングへ', onClick: function () { self.go('ranking'); } },
               { label: 'とじる' }
             ]
           });

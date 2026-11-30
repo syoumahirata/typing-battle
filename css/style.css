@@ -105,6 +105,7 @@ main{width:min(1060px,100% - 32px);margin:0 auto;flex:1;padding-bottom:40px}
 .me-info{display:flex;flex-direction:column;align-items:flex-start;line-height:1.15}
 .me-info b{font-size:13px;font-weight:700;max-width:110px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .me-info small{display:flex;gap:6px;font-size:10.5px;color:var(--ink-mute);font-family:var(--mono)}
+.me-info small.me-at{color:var(--ink-mute);opacity:.8;font-size:9.5px}
 .me-info i{font-style:normal;color:var(--violet-2)}
 
 /* ---------- screens ---------- */
@@ -381,7 +382,9 @@ main{width:min(1060px,100% - 32px);margin:0 auto;flex:1;padding-bottom:40px}
 .name-input:hover{border-color:var(--line)}
 .name-input:focus{border-color:var(--violet);background:rgba(0,0,0,.25)}
 .my-card-meta{display:flex;gap:10px;flex-wrap:wrap;font-family:var(--mono);font-size:11px;color:var(--ink-mute)}
-.my-card-meta span:first-child{color:var(--violet-2);font-weight:700}
+.my-card-meta #rank-user{color:var(--ink-mute);opacity:.85}
+.my-card-meta #rank-lv{color:var(--violet-2);font-weight:700}
+.my-card-meta span:first-child{color:var(--ink-mute)}
 .lv-bar{height:5px;border-radius:3px;background:rgba(255,255,255,.09);overflow:hidden;max-width:280px}
 .lv-bar span{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--violet),var(--cyan));transition:width .4s}
 .share-box{
