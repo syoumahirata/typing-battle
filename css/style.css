@@ -618,3 +618,12 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
   .icon-grid{grid-template-columns:1fr}
   .ic-thumb{width:42px;height:42px}
 }
+
+/* ---------- 装備の残り回数・破損表示 ---------- */
+.gi-uses{color:var(--yellow) !important;font-weight:700}
+.result-broken{
+  margin:14px auto 4px;max-width:520px;padding:12px 14px;border-radius:14px;
+  background:rgba(255,77,109,.12);border:1px solid rgba(255,77,109,.42);
+  color:#ffd0d8;font-size:12.5px;line-height:1.7;text-align:center;
+}
+.result-broken small{color:var(--ink-mute);font-size:11px}

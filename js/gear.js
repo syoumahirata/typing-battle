@@ -34,6 +34,9 @@
 
   var DEFAULTS = { weapon: 'kb_std', armor: 'ar_tee', charm: 'ch_none' };
 
+  /** 有料装備の使用回数（1回購入ごと） */
+  var USES_PER_BUY = 5;
+
   function list(slot) { return (ITEMS[slot] || []).slice(); }
 
   function find(slot, id) {
@@ -43,6 +46,16 @@
   }
 
   function defaultFor(slot) { return find(slot, DEFAULTS[slot]) || (ITEMS[slot] || [])[0]; }
+
+  /** どのスロットの装備か（id検索） */
+  function findAny(id) {
+    var slots = ['weapon', 'armor', 'charm'];
+    for (var i = 0; i < slots.length; i++) {
+      var it = find(slots[i], id);
+      if (it) return { slot: slots[i], item: it };
+    }
+    return null;
+  }
 
   /** 装備中の効果をまとめて返す */
   function stats(equipped) {
@@ -63,8 +76,10 @@
     SLOTS: SLOTS,
     ITEMS: ITEMS,
     DEFAULTS: DEFAULTS,
+    USES_PER_BUY: USES_PER_BUY,
     list: list,
     find: find,
+    findAny: findAny,
     defaultFor: defaultFor,
     stats: stats,
     allIds: function () {

@@ -147,7 +147,8 @@
           }
           html += '<div class="gear-item' + (on ? ' is-on' : '') + '">' +
             '<span class="gi-icon">' + it.icon + '</span>' +
-            '<span class="gi-main"><b>' + esc(it.name) + '</b><small>' + esc(it.desc) + '</small></span>' +
+            '<span class="gi-main"><b>' + esc(it.name) + '</b><small>' + esc(it.desc) + '</small>' +
+            (has && it.price ? '<small class="gi-uses">残り ' + Store.gearUses(it.id) + '回</small>' : '') + '</span>' +
             btn + '</div>';
         });
 
@@ -179,7 +180,8 @@
           var r = has ? Store.equipGear(slot, id) : Store.buyGear(slot, id);
           if (!r.ok) { UI.toast(r.error); return; }
           Sfx.play('join');
-          UI.toast(has ? '装備しました：' + r.item.name : '購入しました：' + r.item.name);
+          UI.toast(has ? '装備しました：' + r.item.name
+            : '購入しました：' + r.item.name + (r.item.price ? '（残り' + Gear.USES_PER_BUY + '回）' : ''));
           UI.renderShop();
           UI.renderHeader();
         });

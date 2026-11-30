@@ -165,6 +165,7 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 | 🔮 お守り | コイン・攻撃アップ | なし / 鈴 150(コイン+20%) / 招き猫 700(コイン+50%/攻撃+5%) / 星のお守り 1,200(攻撃+15%/コイン+30%) |
 
 - 装備は対戦に即反映されます。HPバーの下に「攻撃 1.20× / HP 480 / 軽減 10%」のように表示され、相手の装備も同期されます（`hello` メッセージで最大HP・装備名を共有）。
+- **耐久（使用回数）**: コインで買う有料装備は **1回の購入で5戦ぶん**。リアルタイム対戦を1戦終えるごとに装備中の有料装備の残り回数が1减り、ショップに「残り ○回」と出ます。0回になると壊れて所有から外れ、そのスロットは初期装備（無料）に戻ります（結果画面に「装備が壊れました」を表示）。初期装備とアイコンは回数無制限。
 - `coins` / `ownedGear` / `equipped` は Firebase と LocalStorage の両方に保存されます。特別アカウント（`syoumahirata`）は初期コイン **99,999**。
 
 ## 🎨 アイコン（アバター）
@@ -191,7 +192,7 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 
 - **アカウント・スコア・フレンドは Firebase Realtime Database に保存**され、iPad・iPhone・友達のPCなど別の端末からも同じアカウントでログインできます。
   - エンドポイント: `https://typing-battle-35215-default-rtdb.firebaseio.com/users/{username}.json`（ユーザー名は小文字化）
-  - 保存項目: `username` / `nickname` / `passwordHash` / `xp` / `level` / `isDev` / `wins` / `plays` / `bestWpm` / `coins` / `ownedGear` / `equipped` / `ownedIcons` / `equippedIcon` / `iconUpdatedAt` / `friends` / `updatedAt`
+  - 保存項目: `username` / `nickname` / `passwordHash` / `xp` / `level` / `isDev` / `wins` / `plays` / `bestWpm` / `coins` / `ownedGear` / `equipped` / `gearUses` / `gearUsesAt` / `ownedIcons` / `equippedIcon` / `iconUpdatedAt` / `friends` / `updatedAt`
   - フレンド追加・スコア獲得・ニックネーム変更のたびに更新（1〜1.5秒のまとめ送り）。ランキングを開いたとき／「更新」ボタン／20秒ごとに自分とフレンドの最新値を取得します。
 - クラウドに繋がらないとき（オフライン・ルール未設定）は **LocalStorage に自動フォールバック**してそのまま遊べます。ランキング画面に ☁ の状態（クラウド同期中／オフライン）が出ます。
 - **パスワードは平文では保存しません**。ランダムソルト付き **PBKDF2-SHA256（12万回）** のハッシュのみを保存します（`crypto.subtle` が使えない環境では簡易SHA-256連鎖）。

@@ -406,6 +406,21 @@
 
   /* ================= result flow ================= */
   function onGameEnd(payload) {
+    // リアルタイム対戦1戦ごとに有料装備を1回消耗
+    var broken = (payload.mode === 'battle') ? Store.useBattleGear() : [];
+    var brokenBox = $('result-broken');
+    if (brokenBox) {
+      if (broken.length) {
+        brokenBox.hidden = false;
+        brokenBox.innerHTML = '💥 装備が壊れました：' +
+          broken.map(function (b) { return b.item.icon + ' ' + b.item.name; }).join('、') +
+          '<br><small>そのスロットは初期装備に戻りました。ショップで買い直せます。</small>';
+      } else {
+        brokenBox.hidden = true;
+        brokenBox.innerHTML = '';
+      }
+    }
+
     var after = Store.addXp(payload.xp);
     Store.addCoins(payload.coins || 0);
     Store.recordRun({

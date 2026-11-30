@@ -218,6 +218,8 @@
         coins: 0,
         owned: defaultOwned(),
         equipped: { weapon: Gear.DEFAULTS.weapon, armor: Gear.DEFAULTS.armor, charm: Gear.DEFAULTS.charm },
+        gearUses: {},
+        gearUsesAt: 0,
         ownedIcons: defaultIcons(),
         equippedIcon: Icon.DEFAULT,
         iconUpdatedAt: 0
@@ -330,6 +332,8 @@
       ownedIcons: p.ownedIcons || defaultIcons(),
       equippedIcon: equippedIcon(),
       iconUpdatedAt: p.iconUpdatedAt || 0,
+      gearUses: p.gearUses || {},
+      gearUsesAt: p.gearUsesAt || 0,
       friends: friendsToMap(),
       updatedAt: Date.now()
     };
@@ -385,7 +389,17 @@
       var legacyIcon = data.profile.equipped && data.profile.equipped.icon;
       data.profile.equippedIcon = Icon.find(legacyIcon) ? legacyIcon : Icon.DEFAULT;
     }
-    if (typeof data.profile.iconUpdatedAt !== 'number') data.profile.iconUpdatedAt = 0;    
+    if (typeof data.profile.iconUpdatedAt !== 'number') data.profile.iconUpdatedAt = 0;
+
+    // 旧データ移行（有料装備の使用回数：未設定なら5回）
+    if (!data.profile.gearUses || typeof data.profile.gearUses !== 'object') data.profile.gearUses = {};
+    data.profile.owned.forEach(function (id) {
+      var found = Gear.findAny(id);
+      if (found && found.item.price && typeof data.profile.gearUses[id] !== 'number') {
+        data.profile.gearUses[id] = Gear.USES_PER_BUY;
+      }
+    });
+    if (typeof data.profile.gearUsesAt !== 'number') data.profile.gearUsesAt = 0;
 
     if (isFounder(acc.users[key].u)) {
       data.profile.founder = true;
@@ -577,6 +591,23 @@
         if (Icon.find(id) && p.ownedIcons.indexOf(id) < 0) { p.ownedIcons.push(id); changed = true; }
       });
     }
+    if (c.gearUses && typeof c.gearUses === 'object') {
+      if (!p.gearUses || typeof p.gearUses !== 'object') p.gearUses = {};
+      var usesCloudAt = Number(c.gearUsesAt) || 0;
+      var usesLocalAt = Number(p.gearUsesAt) || 0;
+      if (usesCloudAt > usesLocalAt) {
+        p.gearUses = Object.assign({}, c.gearUses);
+        p.gearUsesAt = usesCloudAt;
+        changed = true;
+      } else {
+        Object.keys(c.gearUses).forEach(function (k) {
+          if (typeof p.gearUses[k] !== 'number' && typeof c.gearUses[k] === 'number') {
+            p.gearUses[k] = c.gearUses[k];
+            changed = true;
+          }
+        });
+      }
+    }
     var cloudIcon = c.equippedIcon || (c.equipped && c.equipped.icon) || '';
     if (Icon.find(cloudIcon) && cloudIcon !== p.equippedIcon) {
       var cloudAt = Number(c.iconUpdatedAt) || 0;
@@ -716,6 +747,8 @@
           bestWpm: 0,
           coins: fresh.profile.coins || 0,
           ownedGear: fresh.profile.owned,
+          gearUses: fresh.profile.gearUses || {},
+          gearUsesAt: 0,
           equipped: Object.assign({}, fresh.profile.equipped, { icon: fresh.profile.equippedIcon }),
           ownedIcons: fresh.profile.ownedIcons,
           equippedIcon: fresh.profile.equippedIcon,
@@ -769,6 +802,13 @@
       });
     }
     if (crec.equipped) local.profile.equipped = Object.assign({}, Gear.DEFAULTS, local.profile.equipped, crec.equipped);
+    if (crec.gearUses && typeof crec.gearUses === 'object') {
+      if (!local.profile.gearUses || typeof local.profile.gearUses !== 'object') local.profile.gearUses = {};
+      if ((Number(crec.gearUsesAt) || 0) >= (Number(local.profile.gearUsesAt) || 0)) {
+        local.profile.gearUses = Object.assign({}, crec.gearUses);
+        local.profile.gearUsesAt = Number(crec.gearUsesAt) || 0;
+      }
+    }
     if (Array.isArray(crec.ownedIcons)) {
       if (!Array.isArray(local.profile.ownedIcons) || !local.profile.ownedIcons.length) local.profile.ownedIcons = defaultIcons();
       crec.ownedIcons.forEach(function (id) {
@@ -842,12 +882,54 @@
     var it = Gear.find(slot, id);
     if (!it) return { ok: false, error: '装備が見つかりません' };
     if (ownsGear(slot, id)) return { ok: false, error: 'すでに持っています' };
+    if (!data.profile.gearUses || typeof data.profile.gearUses !== 'object') data.profile.gearUses = {};
     if (!it.price) { data.profile.owned.push(id); save(); return { ok: true, item: it, free: true }; }
     if ((data.profile.coins || 0) < it.price) return { ok: false, error: 'コインが足りません' };
     data.profile.coins = Math.round((data.profile.coins || 0) - it.price);
     data.profile.owned.push(id);
+    data.profile.gearUses[id] = Gear.USES_PER_BUY;   // 1回購入ごとに5回ぶん
+    data.profile.gearUsesAt = Date.now();
     save(); pushCloud(1000);
-    return { ok: true, item: it };
+    return { ok: true, item: it, uses: Gear.USES_PER_BUY };
+  }
+
+  /** 装備の残り使用回数（無料装備は Infinity） */
+  function gearUses(id) {
+    var found = Gear.findAny(id);
+    if (!found || !found.item.price) return Infinity;
+    var u = data && data.profile && data.profile.gearUses ? data.profile.gearUses[id] : undefined;
+    return typeof u === 'number' ? u : Gear.USES_PER_BUY;
+  }
+
+  /** リアルタイム対戦を1戦終えるごとに、装備中の有料装備を1回消耗させる */
+  function useBattleGear() {
+    var broken = [];
+    if (!data || !data.profile) return broken;
+    var p = data.profile;
+    if (!Array.isArray(p.owned)) p.owned = defaultOwned();
+    if (!p.equipped) p.equipped = Object.assign({}, Gear.DEFAULTS);
+    if (!p.gearUses || typeof p.gearUses !== 'object') p.gearUses = {};
+
+    ['weapon', 'armor', 'charm'].forEach(function (slot) {
+      var id = p.equipped[slot] || Gear.DEFAULTS[slot];
+      var it = Gear.find(slot, id);
+      if (!it || !it.price) return;            // 無料（初期装備）は無制限
+      var left = typeof p.gearUses[id] === 'number' ? p.gearUses[id] : Gear.USES_PER_BUY;
+      left -= 1;
+      if (left > 0) {
+        p.gearUses[id] = left;
+        return;
+      }
+      // 使い切った → 所有から外し、そのスロットは初期装備へ
+      delete p.gearUses[id];
+      p.owned = p.owned.filter(function (x) { return x !== id; });
+      p.equipped[slot] = Gear.defaultFor(slot).id;
+      broken.push({ slot: slot, item: it });
+    });
+
+    p.gearUsesAt = Date.now();
+    save(); pushCloud(800);
+    return broken;
   }
 
   function equipGear(slot, id) {
@@ -936,6 +1018,8 @@
     buyGear: buyGear,
     equipGear: equipGear,
     gearStats: gearStats,
+    gearUses: gearUses,
+    useBattleGear: useBattleGear,
     ownedIcons: ownedIcons,
     ownsIcon: ownsIcon,
     equippedIcon: equippedIcon,
