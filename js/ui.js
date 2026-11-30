@@ -50,6 +50,11 @@
       var meChip = $('btn-me');
       if (meChip) meChip.title = 'ログイン中: @' + (Store.currentUser || '');
 
+      if ($('hero-lv')) {
+        $('hero-lv').textContent = 'Lv.' + lv.level;
+        $('hero-lv').classList.toggle('is-max', !!lv.max);
+      }
+
       var soundBtn = $('btn-sound');
       if (soundBtn) {
         var muted = Store.settings.muted;
@@ -91,6 +96,7 @@
       if ($('rank-lv')) $('rank-lv').textContent = 'Lv.' + lv.level;
       if ($('rank-xp')) $('rank-xp').textContent = p.xp.toLocaleString() + ' XP';
       if ($('rank-best')) $('rank-best').textContent = 'BEST ' + (p.bestWpm || 0) + ' WPM';
+      if ($('rank-founder')) $('rank-founder').hidden = !Store.isFounder(Store.currentUser);
       if ($('rank-lvbar')) $('rank-lvbar').style.width = Math.round(lv.ratio * 100) + '%';
       if ($('my-friend-code')) $('my-friend-code').textContent = p.id;
 
@@ -153,7 +159,9 @@
 
       var lv = Store.levelInfo(Store.profile.xp);
       if ($('level-line')) {
-        $('level-line').textContent = 'Lv.' + lv.level + '　あと ' + lv.remaining.toLocaleString() + ' XP で Lv.' + (lv.level + 1);
+        $('level-line').textContent = lv.max
+          ? 'Lv.' + lv.level + '（MAX LEVEL）'
+          : 'Lv.' + lv.level + '　あと ' + lv.remaining.toLocaleString() + ' XP で Lv.' + (lv.level + 1);
       }
       if ($('result-levelup')) $('result-levelup').hidden = !(afterLevel && afterLevel.leveled);
 

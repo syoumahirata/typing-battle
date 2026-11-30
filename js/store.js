@@ -201,6 +201,10 @@
       writeJSON(ACC_KEY, acc);
 
       var fresh = defaults(normUser(username));
+      if (isFounder(normUser(username))) {
+        fresh.profile.founder = true;
+        fresh.profile.xp = totalToReach(MAX_LEVEL);
+      }
       writeJSON(userKey(key), fresh);
       setSession(key);
       data = fresh;
@@ -247,6 +251,14 @@
     if (!data.profile.name) data.profile.name = acc.users[key].u;
     if (!Array.isArray(data.friends)) data.friends = [];
     if (!data.settings) data.settings = { muted: false, genre: 'daily' };
+
+    // 特別アカウント: 既存データでも最低 Lv.100 に補正
+    if (isFounder(acc.users[key].u)) {
+      data.profile.founder = true;
+      var minXp = totalToReach(MAX_LEVEL);
+      if (data.profile.xp < minXp) data.profile.xp = minXp;
+    }
+
     save();
     return true;
   }
@@ -274,6 +286,13 @@
   }
 
   /* ---------- level ---------- */
+  var MAX_LEVEL = 100;
+  var FOUNDERS = ['syoumahirata']; // 特別アカウント（ユーザー名のみで判定・パスワードは保持しない）
+
+  function isFounder(name) {
+    return FOUNDERS.indexOf(String(name || '').trim().toLowerCase()) >= 0;
+  }
+
   function xpToNext(level) { return 400 + 220 * (level - 1); }
   function totalToReach(level) {
     var sum = 0;
@@ -282,15 +301,18 @@
   }
   function levelInfo(xp) {
     var level = 1;
-    while (xp >= totalToReach(level + 1) && level < 99) level++;
+    while (level < MAX_LEVEL && xp >= totalToReach(level + 1)) level++;
     var base = totalToReach(level);
-    var next = totalToReach(level + 1);
+    var isMax = level >= MAX_LEVEL;
+    var next = isMax ? base : totalToReach(level + 1);
+    var span = Math.max(1, next - base);
     return {
       level: level,
       inLevel: xp - base,
-      need: next - base,
-      ratio: Math.min(1, (xp - base) / (next - base)),
-      remaining: Math.max(0, next - xp)
+      need: span,
+      ratio: isMax ? 1 : Math.min(1, (xp - base) / span),
+      remaining: isMax ? 0 : Math.max(0, next - xp),
+      max: isMax
     };
   }
 
@@ -420,6 +442,9 @@
     get settings() { return data ? data.settings : { muted: false, genre: 'daily' }; },
     levelInfo: levelInfo,
     xpToNext: xpToNext,
+    totalToReach: totalToReach,
+    MAX_LEVEL: MAX_LEVEL,
+    isFounder: isFounder,
     addXp: addXp,
     setName: setName,
     recordRun: recordRun,
