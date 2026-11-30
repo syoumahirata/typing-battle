@@ -350,6 +350,7 @@ main{width:min(1060px,100% - 32px);margin:0 auto;flex:1;padding-bottom:40px}
 .rg-item b{font-family:var(--mono);font-size:19px}
 .level-line{font-size:12px;color:var(--ink-dim);margin-bottom:18px;font-family:var(--mono)}
 .result-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+.result-actions .btn{flex:0 0 auto}
 
 /* ---------- ranking ---------- */
 .my-card-top{display:flex;align-items:center;gap:14px}
