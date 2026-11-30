@@ -669,6 +669,21 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
 /* 退出ボタン（控えめな赤） */
 .btn-danger-ghost{color:#ffb3c1;border-color:rgba(255,77,109,.35);background:rgba(255,77,109,.08)}
 .btn-danger-ghost:hover{background:rgba(255,77,109,.16);border-color:rgba(255,77,109,.55);color:#fff}
+.btn-danger{
+  background:linear-gradient(135deg,#e0294a,#a3122c);color:#fff;border:1px solid #ff4d6d;
+  box-shadow:0 8px 20px -12px rgba(255,77,109,.9);
+}
+.btn-danger:hover{background:linear-gradient(135deg,#f03557,#c01733);color:#fff}
+/* アカウント削除（危険操作） */
+.account-danger{
+  display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between;
+  margin-top:14px;padding:12px 14px;border-radius:12px;
+  background:rgba(255,77,109,.07);border:1px dashed rgba(255,77,109,.38);
+}
+.account-danger .ad-text{flex:1 1 240px;min-width:0}
+.account-danger b{font-size:12px;color:#ffb3c1}
+.account-danger p{margin-top:3px}
+.del-err{color:#ff9fb0 !important;font-size:12px;font-weight:700;min-height:16px}
 
 /* ---------- 称号 ---------- */
 .title-chip{

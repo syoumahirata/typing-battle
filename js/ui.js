@@ -809,6 +809,46 @@
       }
     },
 
+    /* ---------- アカウント削除 ---------- */
+    askDeleteAccount: function (errMsg) {
+      var user = Store.accountName() || Store.currentUser || '';
+      UI.modal({
+        title: '⚠️ アカウントを削除',
+        html: '<p class="small">アカウント <b>@' + esc(user) + '</b> のデータを、クラウド（Firebase）とこの端末の両方から削除します。</p>' +
+          '<ul class="small muted" style="margin:8px 0 0 18px;line-height:1.8">' +
+            '<li>コイン・レベル・装備・アイコン・称号・フレンド</li>' +
+            '<li>フレンドコードと所属学校の登録</li>' +
+          '</ul>' +
+          '<p class="small" style="color:#ffb3c1;margin-top:8px">削除すると元に戻せません。</p>' +
+          '<label class="field" style="margin-top:10px"><span>確認のためパスワードを入力</span>' +
+          '<input id="del-pass" type="password" maxlength="64" autocomplete="current-password" placeholder="パスワード"></label>' +
+          '<p class="del-err" id="del-err">' + esc(errMsg || '') + '</p>',
+        actions: [
+          { label: 'キャンセル' },
+          {
+            label: '完全に削除する', cls: 'btn-danger',
+            onClick: function () {
+              var el = $('del-pass');
+              var pass = el ? el.value : '';
+              if (!pass) { UI.askDeleteAccount('パスワードを入力してください'); return; }
+              UI.toast('アカウントを削除しています…');
+              Store.deleteAccount(pass).then(function (r) {
+                if (!r.ok) { UI.askDeleteAccount(r.error || '削除できませんでした'); return; }
+                UI.modal({
+                  title: '✅ アカウントを削除しました',
+                  html: '<p>クラウドとこの端末のデータを削除してログアウトしました。ログイン画面に戻ります。</p>' +
+                    (r.partial ? '<p class="muted small">フレンドコードまたは学校の登録を削除できませんでした。通信状態の良い場所でもう一度お試しください。</p>' : '') +
+                    '<p class="muted tiny">同じユーザー名で作り直すと、新しいアカウント（初期コイン10,000）になります。</p>',
+                  actions: [{ label: 'ログイン画面へ', cls: 'btn-primary', onClick: function () { location.reload(); } }]
+                });
+                setTimeout(function () { location.reload(); }, 3200);
+              });
+            }
+          }
+        ]
+      });
+    },
+
     /* ---------- small bindings ---------- */
     bindStatic: function () {
       var self = this;
@@ -865,6 +905,9 @@
           self.toast('なまえを保存しました');
         });
       }
+
+      var delAcc = $('btn-delete-account');
+      if (delAcc) delAcc.addEventListener('click', function () { UI.askDeleteAccount(); });
 
       var nameInput = $('my-name-input');
       if (nameInput) {

@@ -466,6 +466,70 @@
     data = null;
   }
 
+  /**
+   * アカウント削除（パスワード確認つき）
+   *   クラウド: /users/{key}、/codes/{friendCode}、/schools/{code}/members/{key}
+   *   端末: そのアカウントの LocalStorage データとセッションを削除
+   * クラウドの /users を消せないとき（オフライン等）は端末側も残し、失敗として返す。
+   */
+  function deleteAccount(password) {
+    var key = sessionName || sessionUser();
+    if (!key || !data) return Promise.resolve({ ok: false, error: 'ログインしていません' });
+    var acc = loadAccounts();
+    var rec = acc.users[key] || {};
+    var p = data.profile;
+
+    function check(pass) {
+      if (!rec.hash || !rec.salt) {
+        // 端末にハッシュがない場合はクラウドのハッシュで照合
+        return cloudGet('users/' + key).then(function (c) {
+          if (!c || !c.passwordHash) return false;
+          return verifyCred(c, pass);
+        }).catch(function () { return false; });
+      }
+      return hashPassword(pass, rec.salt, rec.algo, rec.iter).then(function (h) { return h === rec.hash; });
+    }
+
+    return check(String(password || '')).then(function (ok) {
+      if (!ok) return { ok: false, error: 'パスワードが違います' };
+
+      var friendCode = p.id || '';
+      var school = p.schoolCode || '';
+      var schoolKey = keyUser(accountName()) || key;
+
+      var jobs = [cloudWrite('users/' + key, null, 'DELETE')];
+      if (friendCode) jobs.push(cloudWrite('codes/' + friendCode, null, 'DELETE'));
+      if (school) jobs.push(cloudWrite('schools/' + school + '/members/' + schoolKey, null, 'DELETE'));
+
+      return Promise.all(jobs.map(function (j) {
+        return j.then(function () { return true; }).catch(function () { return false; });
+      })).then(function (results) {
+        if (!results[0]) {
+          return { ok: false, error: 'クラウドのアカウントを削除できませんでした（通信状態を確認してもう一度お試しください）' };
+        }
+
+        delete acc.users[key];
+        saveAccounts();
+        try {
+          global.localStorage.removeItem(userKey(key));
+          global.localStorage.removeItem(SESSION_KEY);
+        } catch (e) {}
+        clearTimeout(pushTimer);
+        sessionName = null;
+        data = null;
+
+        return {
+          ok: true,
+          friendCode: friendCode,
+          school: school,
+          partial: results.slice(1).some(function (r) { return !r; })
+        };
+      });
+    }).catch(function () {
+      return { ok: false, error: '削除に失敗しました。通信状態を確認してください' };
+    });
+  }
+
   function load() {
     if (data) return data;
     var key = sessionUser();
@@ -1287,6 +1351,7 @@
     signup: signup,
     login: login,
     logout: logout,
+    deleteAccount: deleteAccount,
     open: open,
     sessionUser: sessionUser,
     get currentUser() { return sessionName || sessionUser(); },
