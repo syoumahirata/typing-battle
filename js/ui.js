@@ -286,17 +286,15 @@
 
     /* ---------- 学校ランキング ---------- */
     setRankTab: function (tab) {
-      if (['friends', 'school', 'league'].indexOf(tab) < 0) tab = 'friends';
+      if (['friends', 'school'].indexOf(tab) < 0) tab = 'friends';
       this._rtab = tab;
-      var self = this;
-      ['friends', 'school', 'league'].forEach(function (t) {
+      ['friends', 'school'].forEach(function (t) {
         var pane = $('rank-pane-' + t);
         if (pane) pane.hidden = (t !== tab);
         var b = document.querySelector('[data-rtab="' + t + '"]');
         if (b) b.classList.toggle('is-on', t === tab);
       });
       if (tab === 'school') this.loadSchoolTab();
-      if (tab === 'league') this.loadLeagueTab();
     },
 
     loadSchoolTab: function () {
@@ -340,44 +338,11 @@
       });
     },
 
-    loadLeagueTab: function () {
-      var host = $('league-list');
-      if (host) host.innerHTML = '<p class="muted small">読み込み中…</p>';
-      Store.fetchSchoolLeague().then(function (rows) {
-        UI.renderLeagueRows(rows);
-      });
-    },
-
-    renderLeagueRows: function (rows) {
-      var host = $('league-list');
-      if (!host) return;
-      if (!rows.length) {
-        host.innerHTML = '<p class="muted small">まだ学校が登録されていません。校内ランキングで学校コードを入れて参加しよう。</p>';
-        return;
-      }
-      var mine = Store.schoolCode();
-      host.innerHTML = '';
-      rows.forEach(function (r, i) {
-        var row = document.createElement('div');
-        row.className = 'rank-row' + (r.code === mine ? ' is-me' : '');
-        var medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '';
-        row.innerHTML =
-          '<span class="rk-pos">' + medal + '</span>' +
-          '<span class="rk-avatar school-avatar">🏫</span>' +
-          '<span class="rk-main"><span class="rk-name">' + esc(r.name) +
-          (r.code === mine ? ' <small style="color:var(--violet-2)">MY SCHOOL</small>' : '') + '</span>' +
-          '<span class="rk-meta">コード: ' + esc(r.code) + ' · 参加 ' + r.members + '人</span></span>' +
-          '<span class="rk-xp">' + Number(r.xp).toLocaleString() + ' XP</span>';
-        host.appendChild(row);
-      });
-    },
-
     doJoinSchool: function () {
       var code = $('school-code-input') ? $('school-code-input').value : '';
-      var name = $('school-name-input') ? $('school-name-input').value : '';
       var msg = $('school-join-msg');
       if (msg) msg.textContent = '確認しています…';
-      Store.joinSchool(code, name).then(function (r) {
+      Store.joinSchool(code).then(function (r) {
         if (!r || !r.ok) {
           if (msg) msg.textContent = (r && r.error) || '参加できませんでした';
           return;
@@ -386,7 +351,6 @@
         if (msg) msg.textContent = '🏫 ' + r.school.name + ' に参加しました';
         UI._schoolChanging = false;
         if ($('school-code-input')) $('school-code-input').value = '';
-        if ($('school-name-input')) $('school-name-input').value = '';
         UI.renderHeader();
         UI.renderRanking();
         UI.setRankTab('school');

@@ -1011,31 +1011,28 @@
     return { ok: true, school: { code: code, name: name } };
   }
 
-  function joinSchool(rawCode, rawName) {
+  var SCHOOL_NOT_FOUND = 'この学校コードは登録されていません。詳しくは管理者へお問い合わせください';
+
+  /** 登録済みの学校コード（プリセット or /schools/{code} に存在）だけに参加する。新規作成はしない。 */
+  function joinSchool(rawCode) {
     var code = normSchoolCode(rawCode);
-    if (code.length < 2) return Promise.resolve({ ok: false, error: '学校コードは2文字以上で入力してください' });
+    if (!code) return Promise.resolve({ ok: false, error: '学校コードを入力してください' });
     var preset = SCHOOL_PRESETS[code] || '';
-    var typedName = String(rawName || '').trim().slice(0, 30);
     var prev = schoolCode();
 
     return cloudGet('schools/' + code).then(function (rec) {
-      if (rec && rec.name) return finishJoinSchool(code, String(rec.name), prev);
-      var name = preset || typedName;
-      if (!name) {
-        return { ok: false, error: 'このコードの学校はまだありません。学校名を入れて作成してください', needName: true };
-      }
+      var name = (rec && rec.name) ? String(rec.name) : preset;
+      if (!name) return { ok: false, error: SCHOOL_NOT_FOUND };
+      if (rec && rec.name) return finishJoinSchool(code, name, prev);
+      // プリセット校は初回参加時に台帳へ登録する（メンバーは消さない）
       return cloudWrite('schools/' + code, {
-        code: code, name: name, created: Date.now(), members: {}
+        code: code, name: name, created: Date.now(), members: (rec && rec.members) || {}
       }, 'PUT').then(function () {
         return finishJoinSchool(code, name, prev);
       });
     }).catch(function () {
-      if (preset) return finishJoinSchool(code, preset, prev);   // 雲不可でもプリセットはローカル参加
-      if (!typedName) return { ok: false, error: 'クラウドに接続できないため、新しい学校は作成できません', needName: true };
-      data.profile.schoolCode = code;
-      data.profile.schoolName = typedName;
-      save();
-      return { ok: true, school: { code: code, name: typedName }, local: true };
+      if (preset) return finishJoinSchool(code, preset, prev);   // オフライン時も既知のプリセットは参加できる
+      return { ok: false, error: SCHOOL_NOT_FOUND };
     });
   }
 
@@ -1053,26 +1050,6 @@
           updated: m.updatedAt || 0
         };
       }).sort(function (a, b) { return b.xp - a.xp; });
-    }).catch(function () { return []; });
-  }
-
-  function fetchSchoolLeague() {
-    return cloudGet('schools').then(function (map) {
-      if (!map || typeof map !== 'object') return [];
-      var rows = [];
-      Object.keys(map).forEach(function (code) {
-        var s = map[code] || {};
-        var members = s.members || {};
-        var keys = Object.keys(members);
-        var xp = 0;
-        keys.forEach(function (k) {
-          var m = members[k] || {};
-          xp += Math.max(0, Number(m.xp) || 0);
-        });
-        rows.push({ code: code, name: s.name || code, xp: Math.round(xp), members: keys.length });
-      });
-      rows.sort(function (a, b) { return b.xp - a.xp; });
-      return rows;
     }).catch(function () { return []; });
   }
 
@@ -1156,8 +1133,6 @@
     schoolCode: schoolCode,
     schoolName: schoolName,
     fetchSchoolMembers: fetchSchoolMembers,
-    fetchSchoolLeague: fetchSchoolLeague,
-    schoolPresets: SCHOOL_PRESETS,
     ownedIcons: ownedIcons,
     ownsIcon: ownsIcon,
     equippedIcon: equippedIcon,

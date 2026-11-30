@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#12102a">
 <title>TYPE BATTLE｜リアルタイム対戦タイピング</title>
 <meta name="description" content="日本語ローマ字対応。ルームコードで友達とリアルタイム対戦、ひとりでポイント稼ぎ、フレンドランキング。">
-<link rel="stylesheet" href="css/style.css?v=10">
+<link rel="stylesheet" href="css/style.css?v=11">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%236c5cff'/%3E%3Ctext x='50' y='68' font-size='54' text-anchor='middle' fill='white' font-family='sans-serif'%3E⌨%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -333,7 +333,6 @@
       <div class="rank-tabs" id="rank-tabs">
         <button class="rtab is-on" data-rtab="friends">👥 フレンド</button>
         <button class="rtab" data-rtab="school">🏫 校内ランキング</button>
-        <button class="rtab" data-rtab="league">🏆 学校対抗戦</button>
       </div>
 
       <div class="rank-pane" id="rank-pane-friends">
@@ -361,11 +360,8 @@
           </div>
 
           <div class="school-join" id="school-join-box">
-            <p class="muted small" style="margin:0 0 8px">学校コードを入れて参加すると、同じ学校のメンバーとXPで勝負できます。<br>
-              プリセット: <code>shuto</code> = 岩国市立周東中学校</p>
             <div class="school-join-row">
-              <input id="school-code-input" class="friend-input" placeholder="学校コード（例: shuto）" maxlength="20" aria-label="学校コード">
-              <input id="school-name-input" class="friend-input" placeholder="新しい学校名（既存コードなら不要）" maxlength="30" aria-label="学校名">
+              <input id="school-code-input" class="friend-input" placeholder="学校コードをお持ちの方は入力してください" maxlength="20" aria-label="学校コード">
               <button class="btn btn-primary" id="btn-school-join">参加する</button>
             </div>
             <p class="muted tiny" id="school-join-msg"></p>
@@ -375,15 +371,7 @@
         </div>
       </div>
 
-      <div class="rank-pane" id="rank-pane-league" hidden>
-        <div class="panel">
-          <div class="panel-head">
-            <h2>🏆 学校対抗戦</h2>
-            <span class="muted small">合計XPと参加人数で学校同士が勝負</span>
-          </div>
-          <div class="rank-list" id="league-list"></div>
-        </div>
-      </div>
+
 
       <div class="panel">
         <h2 class="panel-title">フレンドを追加</h2>
@@ -426,16 +414,16 @@
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="vendor/jsQR.js"></script>
-<script src="js/romaji.js?v=10"></script>
-<script src="js/words.js?v=10"></script>
-<script src="js/gear.js?v=10"></script>
-<script src="js/icons.js?v=10"></script>
-<script src="js/sfx.js?v=10"></script>
-<script src="js/store.js?v=10"></script>
-<script src="js/auth.js?v=10"></script>
-<script src="js/net.js?v=10"></script>
-<script src="js/game.js?v=10"></script>
-<script src="js/ui.js?v=10"></script>
-<script src="js/main.js?v=10"></script>
+<script src="js/romaji.js?v=11"></script>
+<script src="js/words.js?v=11"></script>
+<script src="js/gear.js?v=11"></script>
+<script src="js/icons.js?v=11"></script>
+<script src="js/sfx.js?v=11"></script>
+<script src="js/store.js?v=11"></script>
+<script src="js/auth.js?v=11"></script>
+<script src="js/net.js?v=11"></script>
+<script src="js/game.js?v=11"></script>
+<script src="js/ui.js?v=11"></script>
+<script src="js/main.js?v=11"></script>
 </body>
 </html>

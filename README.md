@@ -82,7 +82,7 @@ typing-battle-game/          ← リポジトリのルート
 │  ├─ words.js           お題データ（ジャンル別）
 │  ├─ gear.js            装備カタログ（武器・防具・お守り）
 │  ├─ icons.js           アイコン（アバター）カタログ＝すべてオリジナルのインラインSVG
-│  └─ （store.js 内）    学校コード・校内ランキング・学校対抗戦
+│  └─ （store.js 内）    学校コード・校内ランキング（/schools）
 │  ├─ sfx.js             Web Audio の効果音（外部ファイルなし・ミュート可）
 │  ├─ net.js             通信層（BroadcastChannel / PeerJS）
 │  ├─ game.js            タイピング本体・HP・ダメージ・タイマー
@@ -190,19 +190,19 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 - `ownedIcons` / `equippedIcon` / `iconUpdatedAt` を Firebase（`/users/{username}.json`）と LocalStorage の両方に保存し、端末間・ランキング・対戦で同期します。未所持のアイコンはクラウド側の値でも採用しません。
 - 新しいアイコンを足すときは `js/icons.js` の `ICONS` 配列に `{id, name, sub, price, svg}` を追加するだけです。
 
-## 🏫 学校コードと学校対抗戦
+## 🏫 学校コードと校内ランキング
 
-ランキング画面は3つのタブに分かれています。
+ランキング画面は2つのタブに分かれています。
 
 | タブ | 内容 |
 |---|---|
 | 👥 フレンド | 従来のフレンドランキング（自分＋フレンドのXP） |
 | 🏫 校内ランキング | 同じ学校コードのメンバー全員のXPランキング |
-| 🏆 学校対抗戦 | 学校ごとの合計XP・参加人数で学校同士が勝負 |
 
-- 校内ランキングタブの「学校コード」に **`shuto`** と入れると **🏫 岩国市立周東中学校** に参加できます（大文字・小文字は区別しません）。
-- プリセット以外のコードも、すでに Firebase の `/schools/{code}` にあればその学校に参加できます。なければ「学校名」を入れて新しい学校を作れます。
+- 校内ランキングタブの入力によって「学校コード」で参加できます。`shuto` は **🏫 岩国市立周東中学校** に対応（大文字・小文字は区別しません）。
+- 画面にはコードの例やプリセット一覧・学校の新規作成機能は出しません。参加できるのは `shuto` または Firebase の `/schools/{code}` に登録済みの学校だけで、それ以外は「この学校コードは登録されていません。詳しくは管理者へお問い合わせください」と表示します。
 - `schoolCode` / `schoolName` はユーザーデータ（`/users/{username}.json` と LocalStorage）に保存し、メンバー登録は `/schools/{code}/members/{username}.json` に書きます（XPが変わると自動で更新）。学校を変えると前の学校のメンバーからは外れます。
+- 学校を追加するときは管理者が Firebase の `/schools/{code}` に `{ code, name, members: {} }` を登録し、そのコードを配布します。`shuto` はプリセットとしてコード内にもあります（`js/store.js` の `SCHOOL_PRESETS`）。
 
 ## データの保存について（正直な補足）
 
