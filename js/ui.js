@@ -1351,12 +1351,27 @@
         return;
       }
       var meKey = String(Store.currentUser || '').toLowerCase();
+      /* 🏫 学校管理者（@school）は常にリスト最上部に固定し、順位メダルは生徒だけに付ける */
+      rows = rows.slice().sort(function (a, b) {
+        var as = Store.isSchoolAdmin(a.user) ? 0 : 1;
+        var bs = Store.isSchoolAdmin(b.user) ? 0 : 1;
+        if (as !== bs) return as - bs;
+        return 0;
+      });
       host.innerHTML = '';
-      rows.forEach(function (r, i) {
+      var stuPos = 0;
+      rows.forEach(function (r) {
         var me = String(r.user || '').toLowerCase() === meKey;
+        var isAdmin = Store.isSchoolAdmin(r.user);
         var row = document.createElement('div');
-        row.className = 'rank-row' + (me ? ' is-me' : '');
-        var medal = i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : (i + 1) + '';
+        row.className = 'rank-row' + (me ? ' is-me' : '') + (isAdmin ? ' is-school' : '');
+        var medal;
+        if (isAdmin) {
+          medal = '🏫';
+        } else {
+          stuPos += 1;
+          medal = stuPos === 1 ? '🥇' : stuPos === 2 ? '🥈' : stuPos === 3 ? '🥉' : stuPos + '';
+        }
         row.innerHTML =
           '<span class="rk-pos">' + medal + '</span>' +
           '<span class="rk-avatar">' + Icon.html(r.icon || Icon.DEFAULT, r.name) + '</span>' +
