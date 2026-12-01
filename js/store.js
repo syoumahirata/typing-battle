@@ -18,6 +18,9 @@
   var FOUNDER_LEVEL = 72;      // 公式アカウント（syoumahirata）のレベル
   var SIGNUP_COINS = 10000;   // 新規登録プレゼント（配布コイン）
   var FOUNDER_COINS = 99999;  // デベロッパーアカウントのコイン
+  /* 公式認証バッジの種類（none は解除） */
+  var BADGE_KINDS = { none: 1, blue: 1, gold: 1, red: 1, green: 1 };
+  function isBadgeKind(v) { return !!BADGE_KINDS[String(v || '')]; }
 
   /* 学校コード（プリセット） */
   var SCHOOL_PRESETS = { 'shuto': '岩国市立周東中学校' };
@@ -262,6 +265,9 @@
         strippedAt: 0,
         verifiedBadge: '',
         badgeUpdatedAt: 0,
+        schoolGrade: '',
+        schoolClass: '',
+        schoolAt: 0,
         missions: freshMissionData()
       },
       friends: [],
@@ -356,7 +362,7 @@
       // バッジは「blue / gold / none」のときだけ上書き。空値（旧データ）で金バッジを消さない
       var cb = String(c.verifiedBadge || '');
       var eb = (existing && existing.verifiedBadge) || '';
-      var vBadge = (cb === 'blue' || cb === 'gold' || cb === 'none') ? cb : eb;
+      var vBadge = isBadgeKind(cb) ? cb : eb;   // 空値（旧データ）で金バッジを消さない
       var entry = {
         id: c.id,
         user: c.user || (existing && existing.user) || '',
@@ -419,6 +425,9 @@
       strippedAt: p.strippedAt || 0,
       verifiedBadge: p.verifiedBadge || '',
       badgeUpdatedAt: p.badgeUpdatedAt || 0,
+      schoolGrade: p.schoolGrade || '',
+      schoolClass: p.schoolClass || '',
+      schoolAt: p.schoolAt || 0,
       schoolCode: p.schoolCode || '',
       schoolName: p.schoolName || '',
       friends: friendsToMap(),
@@ -489,7 +498,7 @@
     }
     if (typeof data.profile.iconUpdatedAt !== 'number') data.profile.iconUpdatedAt = 0;
 
-    // 旧データ移行（有料装備の使用回数：未設定なら5回）
+    // 旧データ移行（有料装備の使用回数：未設定なら2回）
     if (!data.profile.gearUses || typeof data.profile.gearUses !== 'object') data.profile.gearUses = {};
     data.profile.owned.forEach(function (id) {
       var found = Gear.findAny(id);
@@ -500,6 +509,10 @@
     if (typeof data.profile.gearUsesAt !== 'number') data.profile.gearUsesAt = 0;
     if (typeof data.profile.schoolCode !== 'string') data.profile.schoolCode = '';
     if (typeof data.profile.schoolName !== 'string') data.profile.schoolName = '';
+    // 旧データ移行（学年・組：未設定）
+    data.profile.schoolGrade = normGrade(data.profile.schoolGrade);
+    data.profile.schoolClass = normClass(data.profile.schoolClass, data.profile.schoolGrade);
+    if (typeof data.profile.schoolAt !== 'number') data.profile.schoolAt = 0;
 
     // 旧データ移行（称号）
     if (!Array.isArray(data.profile.ownedTitles)) data.profile.ownedTitles = [];
@@ -793,8 +806,16 @@
     // 公式認証バッジ（運営が付与・変更したら取り込む）
     if (typeof c.badgeUpdatedAt === 'number' && c.badgeUpdatedAt > (p.badgeUpdatedAt || 0)) {
       var v = String(c.verifiedBadge || '');
-      p.verifiedBadge = (v === 'blue' || v === 'gold' || v === 'none') ? v : '';
+      p.verifiedBadge = isBadgeKind(v) ? v : '';
       p.badgeUpdatedAt = c.badgeUpdatedAt;
+      changed = true;
+    }
+
+    // 学年・組（新しければクラウドの値を取り込む）
+    if (typeof c.schoolAt === 'number' && c.schoolAt > (p.schoolAt || 0)) {
+      p.schoolGrade = normGrade(c.schoolGrade);
+      p.schoolClass = normClass(c.schoolClass, p.schoolGrade);
+      p.schoolAt = c.schoolAt;
       changed = true;
     }
 
@@ -992,8 +1013,8 @@
         f.level = fv.level;
         f.wpm = Math.round(c.bestWpm || 0);
         f.isDev = !!c.isDev;
-        // 公式認証バッジをフレンドにも反映（未設定のままにすると青にフォールバックする）
-        if (typeof c.verifiedBadge === 'string') f.verifiedBadge = c.verifiedBadge;
+        // 公式認証バッジをフレンドにも反映（空値＝旧データで金バッジを消さない）
+        if (typeof c.verifiedBadge === 'string' && isBadgeKind(c.verifiedBadge)) f.verifiedBadge = c.verifiedBadge;
         f.icon = Icon.find(iconId(c.equippedIcon)) ? iconId(c.equippedIcon)
           : (Icon.find(iconId(c.equipped && c.equipped.icon)) ? iconId(c.equipped.icon) : Icon.DEFAULT);
         if (c.equippedTitle !== undefined) {
@@ -1303,7 +1324,7 @@
     if ((data.profile.coins || 0) < it.price) return { ok: false, error: 'コインが足りません' };
     data.profile.coins = Math.round((data.profile.coins || 0) - it.price);
     data.profile.owned.push(id);
-    data.profile.gearUses[id] = Gear.USES_PER_BUY;   // 1回購入ごとに5回ぶん
+    data.profile.gearUses[id] = Gear.USES_PER_BUY;   // 1回購入ごとに2回ぶん
     data.profile.gearUsesAt = Date.now();
     save(); pushCloud(1000);
     return { ok: true, item: it, uses: Gear.USES_PER_BUY };
@@ -1365,7 +1386,7 @@
    * ガチャを回す。料金は coins（配布コインを含む所持コイン）から引く。
    * ・未所持のアイコン／称号 → その場で解放（ownedIcons / ownedTitles）
    * ・所持済み（重複） → 1回料金の35%を coins に還元（earnedCoins には足さない）
-   * ・装備 → owned に入れ、残り使用回数（gearUses）に +5回
+   * ・装備 → owned に入れ、残り使用回数（gearUses）に +2回
    * 抽選は js/gacha.js、保存はここでまとめて1回だけ行う。
    */
   function rollGacha(typeId, count) {
@@ -1409,7 +1430,7 @@
         else row.refund = refundPer;
 
       } else {
-        // 装備は重複しても「残り使用回数 +5回」で価値が続く
+        // 装備は重複しても「残り使用回数 +2回」で価値が続く
         if (p.owned.indexOf(e.id) < 0) { p.owned.push(e.id); row.isNew = true; }
         var left = typeof p.gearUses[e.id] === 'number' ? p.gearUses[e.id] : 0;
         p.gearUses[e.id] = left + Gear.USES_PER_BUY;
@@ -1678,10 +1699,10 @@
     });
   }
 
-  /** 表示用：公式認証バッジの種類（'blue' | 'gold' | ''） */
+  /** 表示用：公式認証バッジの種類（'blue' | 'gold' | 'red' | 'green' | ''） */
   function badgeOf(verified, isDev) {
     var v = String(verified || '');
-    if (v === 'blue' || v === 'gold') return v;
+    if (v === 'blue' || v === 'gold' || v === 'red' || v === 'green') return v;
     if (v === 'none') return '';
     return isDev ? 'blue' : '';   // 未設定の公式アカウントは青
   }
@@ -1812,13 +1833,13 @@
     });
   }
 
-  /** 公式認証バッジの付与・変更・解除（'blue' | 'gold' | 'none'） */
+  /** 公式認証バッジの付与・変更・解除（'blue' | 'gold' | 'red' | 'green' | 'none'） */
   function adminSetBadge(username, kind) {
     return new Promise(function (resolve, reject) {
       try { adminGuard(); } catch (e) { reject(e); return; }
       var key = keyUser(username);
       if (!key) { reject(new Error('ユーザー名を入れてください')); return; }
-      var v = (kind === 'blue' || kind === 'gold') ? kind : 'none';
+      var v = (kind === 'blue' || kind === 'gold' || kind === 'red' || kind === 'green') ? kind : 'none';
       var now = Date.now();
       cloudWrite('users/' + key, { verifiedBadge: v, badgeUpdatedAt: now }, 'PATCH').then(function () {
         // 自分自身が対象ならローカルにも即時反映
@@ -1915,6 +1936,43 @@
   function schoolCode() { return data && data.profile ? (data.profile.schoolCode || '') : ''; }
   function schoolName() { return data && data.profile ? (data.profile.schoolName || '') : ''; }
 
+  /* 学年（'' | '1' | '2' | '3'）・組（'' | '1' | '2' | '3'） */
+  function normGrade(v) {
+    v = String(v == null ? '' : v);
+    return (v === '1' || v === '2' || v === '3') ? v : '';
+  }
+  /** 3組は3年だけ。1年・2年で3組は未設定に戻す（不正な組み合わせを作らない） */
+  function normClass(v, grade) {
+    v = String(v == null ? '' : v);
+    if (v !== '1' && v !== '2' && v !== '3') return '';
+    if (v === '3' && normGrade(grade) !== '3') return '';
+    return v;
+  }
+  function schoolGrade() { return normGrade(data && data.profile ? data.profile.schoolGrade : ''); }
+  function schoolClass() {
+    return normClass(data && data.profile ? data.profile.schoolClass : '', schoolGrade());
+  }
+  /** 「1年2組」「3年」「2組」「」 */
+  function schoolGradeLabel(grade, cls) {
+    var g = normGrade(grade), c = normClass(cls, g);
+    return (g ? g + '年' : '') + (c ? c + '組' : '');
+  }
+  function mySchoolLabel() { return schoolGradeLabel(schoolGrade(), schoolClass()); }
+
+  /** 学年・組を保存（localStorage / users / schools メンバー に同期） */
+  function setSchoolGradeClass(grade, cls) {
+    if (!data || !data.profile) return { ok: false, error: 'ログインしてください' };
+    var g = normGrade(grade);
+    var c = normClass(cls, g);
+    data.profile.schoolGrade = g;
+    data.profile.schoolClass = c;
+    data.profile.schoolAt = Date.now();
+    save();
+    if (schoolCode()) pushSchoolMember();
+    pushCloud(600);
+    return { ok: true, grade: g, cls: c, label: schoolGradeLabel(g, c) };
+  }
+
   function schoolMemberPayload(key) {
     var p = data.profile;
     return {
@@ -1925,6 +1983,9 @@
       level: levelInfo(p.xp).level,
       icon: equippedIcon(),
       verifiedBadge: p.verifiedBadge || '',
+      schoolGrade: normGrade(p.schoolGrade),
+      schoolClass: normClass(p.schoolClass, p.schoolGrade),
+      schoolAt: p.schoolAt || 0,
       updatedAt: Date.now()
     };
   }
@@ -1985,6 +2046,9 @@
     var key = keyUser(accountName()) || sessionName || sessionUser();
     data.profile.schoolCode = '';
     data.profile.schoolName = '';
+    data.profile.schoolGrade = '';
+    data.profile.schoolClass = '';
+    data.profile.schoolAt = Date.now();
     save();
     if (code && key) {
       cloudWrite('schools/' + code + '/members/' + key, null, 'DELETE').catch(function () {});
@@ -2005,6 +2069,8 @@
           level: m.level || levelInfo(m.xp || 0).level,
           icon: Icon.find(m.icon) ? m.icon : Icon.DEFAULT,
           verifiedBadge: m.verifiedBadge || '',
+          grade: normGrade(m.schoolGrade),
+          cls: normClass(m.schoolClass, m.schoolGrade),
           updated: m.updatedAt || 0
         };
       }).sort(function (a, b) { return b.xp - a.xp; });
@@ -2187,6 +2253,11 @@
     setFavoriteSong: setFavoriteSong,
     schoolCode: schoolCode,
     schoolName: schoolName,
+    schoolGrade: schoolGrade,
+    schoolClass: schoolClass,
+    schoolGradeLabel: schoolGradeLabel,
+    mySchoolLabel: mySchoolLabel,
+    setSchoolGradeClass: setSchoolGradeClass,
     fetchSchoolMembers: fetchSchoolMembers,
     ownedIcons: ownedIcons,
     ownsIcon: ownsIcon,

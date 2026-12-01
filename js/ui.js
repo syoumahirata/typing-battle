@@ -14,28 +14,42 @@
   var SCREENS = ['home', 'battle', 'play', 'result', 'ranking', 'shop'];
   var current = 'home';
 
-  /* 公式認証バッジ（オリジナルSVG：ギザギザの円＋チェック。青 / 金） */
+  /* 公式認証バッジ（オリジナルSVG：ギザギザの円＋チェック。青 / 金 / 赤 / 緑） */
   var SEAL_PATH = 'M12 2A6.4 6.4 0 0 1 17 3.34A6.4 6.4 0 0 1 20.66 7A6.4 6.4 0 0 1 22 12A6.4 6.4 0 0 1 20.66 17A6.4 6.4 0 0 1 17 20.66A6.4 6.4 0 0 1 12 22A6.4 6.4 0 0 1 7 20.66A6.4 6.4 0 0 1 3.34 17A6.4 6.4 0 0 1 2 12A6.4 6.4 0 0 1 3.34 7A6.4 6.4 0 0 1 7 3.34A6.4 6.4 0 0 1 12 2Z';
   var CHECK_PATH = 'M7.3 12.2l3.2 3.2 6.2-6.3';
+  var SEAL_COLORS = {
+    blue:  { fill: '#1d9bf0', check: '#fff' },
+    gold:  { fill: '#f5b21c', check: '#4a2f00' },
+    red:   { fill: '#f4212e', check: '#fff' },
+    green: { fill: '#00ba7c', check: '#fff' }
+  };
 
   function sealSVG(kind) {
+    var c = SEAL_COLORS[kind] || SEAL_COLORS.blue;
     var gold = kind === 'gold';
     return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
-      '<path d="' + SEAL_PATH + '" fill="' + (gold ? '#f5b21c' : '#1d9bf0') + '"/>' +
+      '<path d="' + SEAL_PATH + '" fill="' + c.fill + '"/>' +
       (gold ? '<path d="' + SEAL_PATH + '" fill="none" stroke="#fff6da" stroke-opacity=".6" stroke-width=".9"/>' : '') +
-      '<path d="' + CHECK_PATH + '" fill="none" stroke="' + (gold ? '#4a2f00' : '#fff') + '" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>' +
+      '<path d="' + CHECK_PATH + '" fill="none" stroke="' + c.check + '" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/>' +
     '</svg>';
+  }
+
+  /** バッジの色クラス（青は元の .vf-badge のみ、ほかは is-<色>） */
+  function badgeCls(kind) {
+    return 'vf-badge' + (kind && kind !== 'blue' ? ' is-' + kind : '');
   }
 
   var UI = {
     onResultAgain: null,
 
-    /** 公式認証バッジのSVG（'blue' | 'gold'） */
+    /** 公式認証バッジのSVG（'blue' | 'gold' | 'red' | 'green'） */
     verifiedSVG: function (kind) { return sealSVG(kind || 'blue'); },
+    /** バッジのクラス名（'vf-badge' / 'vf-badge is-gold' など） */
+    badgeClass: badgeCls,
     /** 名前の横に並べる公式認証バッジ */
     verifiedBadge: function (kind) {
       if (!kind) return '';
-      return '<span class="vf-badge' + (kind === 'gold' ? ' is-gold' : '') +
+      return '<span class="' + badgeCls(kind) +
         '" role="img" aria-label="公式認証" title="公式認証アカウント">' + sealSVG(kind) + '</span>';
     },
     /** 開発者バッジ（🛠️ 開発者・公式アカウントのみ） */
@@ -141,7 +155,7 @@
       ['me-verified', 'hero-verified'].forEach(function (id) {
         var el = $(id);
         if (!el) return;
-        el.className = 'vf-badge' + (myKind === 'gold' ? ' is-gold' : '');
+        el.className = badgeCls(myKind);
         el.innerHTML = myKind ? UI.verifiedSVG(myKind) : '';
         el.hidden = !myKind;
       });
@@ -601,8 +615,8 @@
       r.results.forEach(function (x, i) {
         var tag, tagCls;
         if (x.kind === 'gear') {
-          tag = '+5回（残り' + x.left + '回）'; tagCls = 'is-uses';
-          if (x.isNew) { tag = 'NEW! / +5回'; tagCls = 'is-new'; }
+          tag = '+' + Gear.USES_PER_BUY + '回（残り' + x.left + '回）'; tagCls = 'is-uses';
+          if (x.isNew) { tag = 'NEW! / +' + Gear.USES_PER_BUY + '回'; tagCls = 'is-new'; }
         } else if (x.isNew) {
           tag = 'NEW!'; tagCls = 'is-new';
         } else {
@@ -950,7 +964,7 @@
       var host = $('admin-body');
       if (!host) return;
       var kind = Store.badgeOf(info.verifiedBadge, Store.isFounder(info.user));
-      var badgeName = kind === 'gold' ? '🟨 金バッジ' : (kind === 'blue' ? '🔵 青バッジ' : 'なし');
+      var badgeName = { gold: '🟨 金バッジ', blue: '🔵 青バッジ', red: '🔴 赤バッジ', green: '🟢 緑バッジ' }[kind] || 'なし';
 
       var icons = info.ownedIcons.filter(function (id) { var it = Icon.find(id); return it && it.price > 0; });
       var titles = info.ownedTitles.filter(function (id) { var t = Title.find(id); return t && t.price > 0; });
@@ -969,6 +983,8 @@
             '<button class="btn btn-sm btn-ghost" data-badge="none">なし（解除）</button>' +
             '<button class="btn btn-sm btn-primary" data-badge="blue">🔵 青バッジ</button>' +
             '<button class="btn btn-sm" data-badge="gold" style="background:linear-gradient(135deg,#ffe08a,#f5a524);color:#3a2400">🟨 金バッジ</button>' +
+            '<button class="btn btn-sm" data-badge="red" style="background:linear-gradient(135deg,#ff8f97,#f4212e);color:#fff">🔴 赤バッジ</button>' +
+            '<button class="btn btn-sm" data-badge="green" style="background:linear-gradient(135deg,#7ef0b8,#00ba7c);color:#04281b">🟢 緑バッジ</button>' +
           '</div></div>' +
 
         '<div class="admin-sec"><div class="admin-sec-head">🪙 コイン没収</div>' +
@@ -1070,7 +1086,8 @@
       if (!user) return;
       Store.adminSetBadge(user, kind).then(function () {
         Sfx.play('join');
-        UI.toast(kind === 'none' ? 'バッジを解除しました' : (kind === 'gold' ? '金バッジを付けました' : '青バッジを付けました'));
+        var nm = { blue: '青', gold: '金', red: '赤', green: '緑' }[kind];
+        UI.toast(kind === 'none' || !nm ? 'バッジを解除しました' : (nm + 'バッジを付けました'));
         UI._adminLoad(user);
         UI.renderHeader();
       }).catch(function (e) { UI.toast(e.message || '変更できませんでした'); });
@@ -1256,7 +1273,7 @@
       if ($('rank-best')) $('rank-best').textContent = 'BEST ' + (p.bestWpm || 0) + ' WPM';
       if ($('rank-verified')) {
         var rk = Store.myBadge();
-        $('rank-verified').className = 'vf-badge' + (rk === 'gold' ? ' is-gold' : '');
+        $('rank-verified').className = badgeCls(rk);
         $('rank-verified').innerHTML = rk ? UI.verifiedSVG(rk) : '';
         $('rank-verified').hidden = !rk;
       }
@@ -1334,6 +1351,9 @@
       if ($('btn-school-change')) $('btn-school-change').hidden = !joined;
       if ($('btn-school-leave')) $('btn-school-leave').hidden = !joined;
       if ($('school-join-box')) $('school-join-box').hidden = joined && !this._schoolChanging;
+      if ($('school-me-box')) $('school-me-box').hidden = !joined;
+      if ($('school-filter-box')) $('school-filter-box').hidden = !joined;
+      UI.syncSchoolSelects();
       if (!joined) { if ($('school-rank-list')) $('school-rank-list').innerHTML = ''; return; }
 
       var host = $('school-rank-list');
@@ -1343,16 +1363,70 @@
       });
     },
 
+    /** 組の選択肢を学年に合わせる（3組は3年だけ／それ以外は未設定に戻す） */
+    syncClassOptions: function (sel, grade) {
+      if (!sel) return;
+      var g = String(grade || '');
+      var opt3 = sel.querySelector('option[value="3"]');
+      if (opt3) opt3.disabled = (g !== '3');
+      if (g !== '3' && sel.value === '3') sel.value = '';
+    },
+
+    syncSchoolSelects: function () {
+      var g = Store.schoolGrade(), c = Store.schoolClass();
+      var gs = $('school-grade'), cs = $('school-class');
+      if (gs) gs.value = g;
+      UI.syncClassOptions(cs, g);
+      if (cs) cs.value = c;
+      var jg = $('school-join-grade'), jc = $('school-join-class');
+      if (jg) jg.value = g;
+      UI.syncClassOptions(jc, g);
+      if (jc) jc.value = c;
+    },
+
+    /** 学年・組を保存して校内ランキングを更新 */
+    applySchoolGradeClass: function (grade, cls) {
+      var r = Store.setSchoolGradeClass(grade, cls);
+      UI.syncSchoolSelects();
+      var msg = $('school-gc-msg');
+      if (msg) msg.textContent = r && r.ok
+        ? (r.label ? '保存しました（' + r.label + '）' : '学年・組を未設定にしました')
+        : '';
+      if (r && r.ok) UI.toast(r.label ? '学年・組を「' + r.label + '」にしました' : '学年・組を未設定にしました');
+      // 手元の行をすぐ更新（クラウド反映後に取り直す）
+      var meKey = String(Store.currentUser || '').toLowerCase();
+      (UI._schoolRows || []).forEach(function (x) {
+        if (String(x.user || '').toLowerCase() === meKey) { x.grade = r.grade; x.cls = r.cls; }
+      });
+      UI.renderSchoolRows(UI._schoolRows || []);
+      setTimeout(function () { if (Store.schoolCode()) UI.loadSchoolTab(); }, 1200);
+    },
+
     renderSchoolRows: function (rows) {
       var host = $('school-rank-list');
       if (!host) return;
-      if (!rows.length) {
+      UI._schoolRows = (rows || []).slice();
+      if (!UI._schoolRows.length) {
         host.innerHTML = '<p class="muted small">まだメンバーの記録がありません。対戦・練習でXPを稼ぐと反映されます。</p>';
         return;
       }
       var meKey = String(Store.currentUser || '').toLowerCase();
+      var filter = String(UI._schoolFilter || '');
+      /* 学年フィルター（全員 / 1年 / 2年 / 3年 / 学年なし）。管理者は全員のときだけ先頭に出す */
+      var shown = UI._schoolRows.filter(function (r) {
+        if (!filter) return true;
+        if (Store.isSchoolAdmin(r.user)) return false;
+        var g = String(r.grade || '');
+        if (filter === 'none') return !g;
+        return g === filter;
+      });
+      if (!shown.length) {
+        host.innerHTML = '<p class="muted small">' +
+          (filter === 'none' ? '学年が未設定の生徒はいません。' : 'この学年の生徒はまだいません。') + '</p>';
+        return;
+      }
       /* 🏫 学校管理者（@school）は常にリスト最上部に固定し、順位メダルは生徒だけに付ける */
-      rows = rows.slice().sort(function (a, b) {
+      shown = shown.slice().sort(function (a, b) {
         var as = Store.isSchoolAdmin(a.user) ? 0 : 1;
         var bs = Store.isSchoolAdmin(b.user) ? 0 : 1;
         if (as !== bs) return as - bs;
@@ -1360,7 +1434,7 @@
       });
       host.innerHTML = '';
       var stuPos = 0;
-      rows.forEach(function (r) {
+      shown.forEach(function (r) {
         var me = String(r.user || '').toLowerCase() === meKey;
         var isAdmin = Store.isSchoolAdmin(r.user);
         var row = document.createElement('div');
@@ -1372,6 +1446,7 @@
           stuPos += 1;
           medal = stuPos === 1 ? '🥇' : stuPos === 2 ? '🥈' : stuPos === 3 ? '🥉' : stuPos + '';
         }
+        var label = isAdmin ? '' : (me ? Store.mySchoolLabel() : Store.schoolGradeLabel(r.grade, r.cls));
         row.innerHTML =
           '<span class="rk-pos">' + medal + '</span>' +
           '<span class="rk-avatar">' + Icon.html(r.icon || Icon.DEFAULT, r.name) + '</span>' +
@@ -1379,8 +1454,9 @@
           (me ? ' <small style="color:var(--violet-2)">YOU</small>' : '') +
           UI.nameBadges(Store.isFounder(r.user), r.verifiedBadge, Store.isSchoolAdmin(r.user)) +
           '</span>' +
-          '<span class="rk-meta">' + (Store.isSchoolAdmin(r.user) ? '' : 'Lv.' + r.level + ' · ') + '@' + esc(r.user) + '</span></span>' +
-          (Store.isSchoolAdmin(r.user) ? '' : '<span class="rk-xp">' + Number(r.xp).toLocaleString() + ' XP</span>');
+          '<span class="rk-meta">' + (isAdmin ? '' : 'Lv.' + r.level + ' · ') + '@' + esc(r.user) +
+          (label ? ' · <span class="rk-grade">' + esc(label) + '</span>' : '') + '</span></span>' +
+          (isAdmin ? '' : '<span class="rk-xp">' + Number(r.xp).toLocaleString() + ' XP</span>');
         host.appendChild(row);
       });
     },
@@ -1398,6 +1474,10 @@
         if (msg) msg.textContent = '🏫 ' + r.school.name + ' に参加しました';
         UI._schoolChanging = false;
         if ($('school-code-input')) $('school-code-input').value = '';
+        // 参加画面で選んだ学年・組も保存する
+        var jg = $('school-join-grade') ? $('school-join-grade').value : '';
+        var jc = $('school-join-class') ? $('school-join-class').value : '';
+        if (jg || jc) Store.setSchoolGradeClass(jg, jc);
         UI.renderHeader();
         UI.renderRanking();
         UI.setRankTab('school');
@@ -1847,6 +1927,35 @@
           if (e.key === 'Enter') { e.preventDefault(); UI.doJoinSchool(); }
         });
       }
+
+      /* 🎓 学年・組（3組は3年だけ選べる） */
+      var gradeSel = $('school-grade');
+      if (gradeSel) {
+        gradeSel.addEventListener('change', function () {
+          UI.applySchoolGradeClass(gradeSel.value, $('school-class') ? $('school-class').value : '');
+        });
+      }
+      var classSel = $('school-class');
+      if (classSel) {
+        classSel.addEventListener('change', function () {
+          UI.applySchoolGradeClass($('school-grade') ? $('school-grade').value : '', classSel.value);
+        });
+      }
+      var joinGrade = $('school-join-grade');
+      if (joinGrade) {
+        joinGrade.addEventListener('change', function () {
+          UI.syncClassOptions($('school-join-class'), joinGrade.value);
+        });
+      }
+      Array.prototype.forEach.call(document.querySelectorAll('[data-sfilter]'), function (b) {
+        b.addEventListener('click', function () {
+          UI._schoolFilter = b.getAttribute('data-sfilter') || '';
+          Array.prototype.forEach.call(document.querySelectorAll('[data-sfilter]'), function (x) {
+            x.classList.toggle('is-on', x === b);
+          });
+          UI.renderSchoolRows(UI._schoolRows || []);
+        });
+      });
 
       var copyFc = $('btn-copy-fc');
       if (copyFc) {

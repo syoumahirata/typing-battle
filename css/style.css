@@ -701,6 +701,30 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
 .school-join code{font-family:var(--mono);color:var(--cyan);background:rgba(var(--cyan-rgb),.12);padding:1px 6px;border-radius:6px}
 .school-join-row{display:flex;gap:8px;flex-wrap:wrap}
 .school-join-row .friend-input{flex:1 1 160px;min-width:0}
+/* 🎓 学年・組 */
+.school-gc-row{align-items:center;margin-top:8px}
+.school-gc-label{font-size:11px;color:var(--ink-mute);letter-spacing:.04em}
+.school-gc-select{
+  padding:7px 9px;border-radius:9px;border:1px solid var(--line);background:rgba(0,0,0,.32);
+  color:var(--ink);font-size:12px;font-family:inherit;outline:none;min-width:92px;
+}
+.school-gc-select:focus{border-color:rgba(var(--cyan-rgb),.6)}
+.school-gc-select option:disabled{color:rgba(255,255,255,.28)}
+.school-me{
+  display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:6px 0 10px;padding:10px 12px;border-radius:12px;
+  background:rgba(var(--cyan-rgb),.06);border:1px solid rgba(var(--cyan-rgb),.22);
+}
+.school-me[hidden]{display:none}
+.school-me-title{font-size:11.5px;font-weight:800;color:#9fe9f5;letter-spacing:.04em}
+.school-filter{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 12px}
+.school-filter[hidden]{display:none}
+.sfilter{
+  padding:6px 12px;border-radius:999px;border:1px solid var(--line-2);background:rgba(255,255,255,.04);
+  color:var(--ink-mute);font-size:11.5px;font-family:inherit;cursor:pointer;
+}
+.sfilter:hover{color:var(--ink);border-color:rgba(var(--cyan-rgb),.5)}
+.sfilter.is-on{background:rgba(var(--cyan-rgb),.18);border-color:rgba(var(--cyan-rgb),.6);color:#d8fbff;font-weight:800}
+.rk-grade{color:#9fe9f5}
 .school-avatar{background:rgba(var(--violet-rgb),.18);font-size:15px}
 @media (max-width:620px){ .rtab{min-width:0;font-size:11px;padding:9px 4px} }
 
@@ -1038,8 +1062,10 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
 .me-name-row .school2-badge{padding:1px 6px;font-size:9px}
 @media (max-width:620px){ .dev2-badge .d2-text, .school2-badge .d2-text{display:none} }
 
-/* 金の公式認証バッジ */
+/* 金・赤・緑の公式認証バッジ */
 .vf-badge.is-gold{filter:drop-shadow(0 2px 5px rgba(245,178,28,.6))}
+.vf-badge.is-red{filter:drop-shadow(0 2px 5px rgba(244,33,46,.65))}
+.vf-badge.is-green{filter:drop-shadow(0 2px 5px rgba(0,186,124,.6))}
 
 /* ⚖️ ユーザー管理（公式アカウント専用） */
 .admin-form{display:flex;gap:8px;align-items:flex-end;margin-bottom:12px}

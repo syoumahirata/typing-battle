@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#12102a">
 <title>TYPE BATTLE｜リアルタイム対戦タイピング</title>
 <meta name="description" content="日本語ローマ字対応。ルームコードで友達とリアルタイム対戦、ひとりでポイント稼ぎ、フレンドランキング。">
-<link rel="stylesheet" href="css/style.css?v=44">
+<link rel="stylesheet" href="css/style.css?v=45">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%236c5cff'/%3E%3Ctext x='50' y='68' font-size='54' text-anchor='middle' fill='white' font-family='sans-serif'%3E⌨%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -377,7 +377,7 @@
       <div class="screen-head">
         <button class="back" data-go="home">← もどる</button>
         <h1>🛒 ショップ・装備</h1>
-        <p class="muted">コインで装備・アイコン・称号を買って、対戦を有利に＆自分らしく。有料装備は1回買うと<strong>5回ぶん</strong>使えます。<br>
+        <p class="muted">コインで装備・アイコン・称号を買って、対戦を有利に＆自分らしく。有料装備は1回買うと<strong>2回ぶん</strong>使えます。<br>
         🎮 がついた称号・アイコンは<strong>ゲームをプレイして稼いだコイン専用</strong>です（新規登録プレセントなどの配布コインでは買えません）。<br>
         🎰 <strong>ガチャなら配布コインでもOK</strong>。価格が高いアイテムほど当たりにくいので、狙ってみよう。<br>
         🎨 <strong>着せ替えテーマ</strong>は背景・配色・ボタンまでまるごと変更。買ったらその場で着せ替えできます。</p>
@@ -472,7 +472,50 @@
               <input id="school-code-input" class="friend-input" placeholder="学校コードをお持ちの方は入力してください" maxlength="20" aria-label="学校コード">
               <button class="btn btn-primary" id="btn-school-join">参加する</button>
             </div>
+            <div class="school-join-row school-gc-row">
+              <label class="school-gc-label" for="school-join-grade">学年</label>
+              <select id="school-join-grade" class="school-gc-select" aria-label="学年">
+                <option value="">未設定</option>
+                <option value="1">1年</option>
+                <option value="2">2年</option>
+                <option value="3">3年</option>
+              </select>
+              <label class="school-gc-label" for="school-join-class">組</label>
+              <select id="school-join-class" class="school-gc-select" aria-label="組">
+                <option value="">未設定</option>
+                <option value="1">1組</option>
+                <option value="2">2組</option>
+                <option value="3">3組（3年のみ）</option>
+              </select>
+            </div>
             <p class="muted tiny" id="school-join-msg"></p>
+          </div>
+
+          <div class="school-me" id="school-me-box" hidden>
+            <span class="school-me-title">🎓 学年・組</span>
+            <label class="school-gc-label" for="school-grade">学年</label>
+            <select id="school-grade" class="school-gc-select" aria-label="学年">
+              <option value="">未設定</option>
+              <option value="1">1年</option>
+              <option value="2">2年</option>
+              <option value="3">3年</option>
+            </select>
+            <label class="school-gc-label" for="school-class">組</label>
+            <select id="school-class" class="school-gc-select" aria-label="組">
+              <option value="">未設定</option>
+              <option value="1">1組</option>
+              <option value="2">2組</option>
+              <option value="3">3組（3年のみ）</option>
+            </select>
+            <span class="muted tiny" id="school-gc-msg"></span>
+          </div>
+
+          <div class="school-filter" id="school-filter-box" hidden>
+            <button class="sfilter is-on" data-sfilter="">全員</button>
+            <button class="sfilter" data-sfilter="1">1年</button>
+            <button class="sfilter" data-sfilter="2">2年</button>
+            <button class="sfilter" data-sfilter="3">3年</button>
+            <button class="sfilter" data-sfilter="none">学年なし</button>
           </div>
 
           <div class="rank-list" id="school-rank-list"></div>
@@ -522,23 +565,23 @@
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="vendor/jsQR.js"></script>
-<script src="js/romaji.js?v=44"></script>
-<script src="js/words.js?v=44"></script>
-<script src="js/themes.js?v=44"></script>
-<script src="js/custom.js?v=44"></script>
-<script src="js/gear.js?v=44"></script>
-<script src="js/icons.js?v=44"></script>
-<script src="js/titles.js?v=44"></script>
-<script src="js/gacha.js?v=44"></script>
-<script src="js/missions.js?v=44"></script>
-<script src="js/presents.js?v=44"></script>
-<script src="js/sfx.js?v=44"></script>
-<script src="js/store.js?v=44"></script>
-<script src="js/auth.js?v=44"></script>
-<script src="js/net.js?v=44"></script>
-<script src="js/game.js?v=44"></script>
-<script src="js/team.js?v=44"></script>
-<script src="js/ui.js?v=44"></script>
-<script src="js/main.js?v=44"></script>
+<script src="js/romaji.js?v=45"></script>
+<script src="js/words.js?v=45"></script>
+<script src="js/themes.js?v=45"></script>
+<script src="js/custom.js?v=45"></script>
+<script src="js/gear.js?v=45"></script>
+<script src="js/icons.js?v=45"></script>
+<script src="js/titles.js?v=45"></script>
+<script src="js/gacha.js?v=45"></script>
+<script src="js/missions.js?v=45"></script>
+<script src="js/presents.js?v=45"></script>
+<script src="js/sfx.js?v=45"></script>
+<script src="js/store.js?v=45"></script>
+<script src="js/auth.js?v=45"></script>
+<script src="js/net.js?v=45"></script>
+<script src="js/game.js?v=45"></script>
+<script src="js/team.js?v=45"></script>
+<script src="js/ui.js?v=45"></script>
+<script src="js/main.js?v=45"></script>
 </body>
 </html>

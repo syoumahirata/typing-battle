@@ -35,7 +35,7 @@
   var DEFAULTS = { weapon: 'kb_std', armor: 'ar_tee', charm: 'ch_none' };
 
   /** 有料装備の使用回数（1回購入ごと） */
-  var USES_PER_BUY = 5;
+  var USES_PER_BUY = 2;
 
   function list(slot) { return (ITEMS[slot] || []).slice(); }
 

@@ -7,6 +7,7 @@
   var MAX_HP = 400;
   var SUDDEN_AT = 60;     // 秒
   var HARD_LIMIT = 180;   // 秒（引き分け判定）
+  var COIN_REWARD_MUL = 5;   // 練習・対戦で獲得するコインの倍率（従来の5倍）
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -513,14 +514,14 @@
       xp = Math.round(60 + (result === 'win' ? 160 : 20) + G.keys * 0.7);
     }
 
-    // コインは控えめな相場（30秒練習で25〜35枚 / 60秒練習で55〜70枚 / 対戦勝利で60〜80枚ほど）
+    // コインは練習・対戦の報酬を従来の5倍に（30秒練習で125〜175枚 / 60秒練習で275〜350枚 / 対戦勝利で300〜400枚ほど）
     var coins;
     if (G.mode === 'solo') {
-      coins = Math.round((xp * 0.1 + G.words * 1.0) * (G.coinMul || 1));
+      coins = Math.round((xp * 0.1 + G.words * 1.0) * COIN_REWARD_MUL * (G.coinMul || 1));
     } else if (result === 'win') {
-      coins = Math.round((60 + G.keys * 0.15) * (G.coinMul || 1));
+      coins = Math.round((60 + G.keys * 0.15) * COIN_REWARD_MUL * (G.coinMul || 1));
     } else {
-      coins = Math.round((18 + G.keys * 0.08) * (G.coinMul || 1));
+      coins = Math.round((18 + G.keys * 0.08) * COIN_REWARD_MUL * (G.coinMul || 1));
     }
     coins = Math.max(1, coins);
 
