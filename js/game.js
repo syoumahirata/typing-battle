@@ -122,9 +122,9 @@
     }
   }
 
-  /** 名前の横のバッジ（公式認証＋開発者） */
-  function badgeHtml(isDev, verified) {
-    return UI.nameBadges(isDev, verified);
+  /** 名前の横のバッジ（公式認証＋学校管理者＋開発者） */
+  function badgeHtml(isDev, verified, isSchool) {
+    return UI.nameBadges(isDev, verified, isSchool);
   }
 
   function setStats() {
@@ -421,7 +421,7 @@
 
     if ($('hp-me-name')) {
       $('hp-me-name').innerHTML = esc(Store.profile.name) +
-        badgeHtml(Store.isFounder(Store.currentUser), Store.myBadge());
+        badgeHtml(Store.isFounder(Store.currentUser), Store.myBadge(), Store.isSchoolAdmin(Store.currentUser));
     }
     if ($('hp-me-avatar')) $('hp-me-avatar').innerHTML = Icon.html(Store.equippedIcon(), Store.profile.name);
     if ($('hp-foe-avatar')) {
@@ -431,12 +431,18 @@
     if ($('hp-foe-title')) {
       $('hp-foe-title').innerHTML = Title.html(G.opponent && G.opponent.title, G.opponent && G.opponent.titleSong);
     }
-    if ($('hp-me-lv')) $('hp-me-lv').textContent = 'Lv.' + Store.levelInfo(Store.profile.xp).level;
+    if ($('hp-me-lv')) {
+      $('hp-me-lv').textContent = 'Lv.' + Store.levelInfo(Store.profile.xp).level;
+      $('hp-me-lv').style.display = Store.isSchoolAdmin(Store.currentUser) ? 'none' : '';
+    }
     if ($('hp-foe-name')) {
       $('hp-foe-name').innerHTML = esc(G.opponent.name || 'RIVAL') +
-        badgeHtml(!!G.opponent.dev, G.opponent.verified);
+        badgeHtml(!!G.opponent.dev, G.opponent.verified, !!G.opponent.school);
     }
-    if ($('hp-foe-lv')) $('hp-foe-lv').textContent = 'Lv.' + (G.opponent.level || 1);
+    if ($('hp-foe-lv')) {
+      $('hp-foe-lv').textContent = 'Lv.' + (G.opponent.level || 1);
+      $('hp-foe-lv').style.display = G.opponent.school ? 'none' : '';
+    }
     updateHp();
 
     G.engine = new Romaji.Engine(nextWord());

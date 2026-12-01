@@ -14,6 +14,7 @@
   var PBKDF2_ITER = 120000;
   var MAX_LEVEL = 100;
   var FOUNDERS = ['syoumahirata'];
+  var SCHOOL_ADMINS = ['school'];   // 🏫 学校管理者アカウント（レベル・XPを出さない特別アカウント）
   var FOUNDER_LEVEL = 72;      // 公式アカウント（syoumahirata）のレベル
   var SIGNUP_COINS = 10000;   // 新規登録プレゼント（配布コイン）
   var FOUNDER_COINS = 99999;  // デベロッパーアカウントのコイン
@@ -209,6 +210,15 @@
     return FOUNDERS.indexOf(String(name || '').trim().toLowerCase()) >= 0;
   }
 
+  /** 学校管理者アカウント（@school）かどうか */
+  function isSchoolAdmin(name) {
+    return SCHOOL_ADMINS.indexOf(String(name || '').trim().toLowerCase()) >= 0;
+  }
+
+  /** 学校管理者の称号（🏫 学校管理者・ショップやガチャには出さない専用表示） */
+  var SCHOOL_TITLE = '🏫 学校管理者';
+  function schoolTitle() { return SCHOOL_TITLE; }
+
   function defaultOwned() {
     return [Gear.defaultFor('weapon').id, Gear.defaultFor('armor').id, Gear.defaultFor('charm').id];
   }
@@ -382,6 +392,7 @@
       xp: p.xp,
       level: levelInfo(p.xp).level,
       isDev: isFounder(key),
+      isSchool: isSchoolAdmin(key),
       founderLv72: !!p.founderLv72,
       wins: p.wins,
       plays: p.plays,
@@ -2126,6 +2137,8 @@
     totalToReach: totalToReach,
     MAX_LEVEL: MAX_LEVEL,
     isFounder: isFounder,
+    isSchoolAdmin: isSchoolAdmin,
+    schoolTitle: schoolTitle,
 
     addXp: addXp,
     addCoins: addCoins,

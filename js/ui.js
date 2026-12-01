@@ -42,11 +42,16 @@
     devTag: function () {
       return '<span class="dev2-badge" title="開発者アカウント"><span class="d2-icon">🛠️</span><span class="d2-text">開発者</span></span>';
     },
-    /** 名前の横のバッジ一式（認証＋開発者） */
-    nameBadges: function (isDev, verified) {
+    /** 学校管理者バッジ（🏫 学校管理者・@school 専用） */
+    schoolTag: function () {
+      return '<span class="school2-badge" title="学校管理者アカウント"><span class="d2-icon">🏫</span><span class="d2-text">学校管理者</span></span>';
+    },
+    /** 名前の横のバッジ一式（認証＋学校管理者＋開発者） */
+    nameBadges: function (isDev, verified, isSchool) {
       var kind = Store.badgeOf(verified, isDev);
       var out = '';
       if (kind) out += ' ' + UI.verifiedBadge(kind);
+      if (isSchool) out += ' ' + UI.schoolTag();
       if (isDev) out += ' ' + UI.devTag();
       return out;
     },
@@ -131,6 +136,7 @@
       }
 
       var isDev = Store.isFounder(Store.currentUser);
+      var isSchool = Store.isSchoolAdmin(Store.currentUser);
       var myKind = Store.myBadge();
       ['me-verified', 'hero-verified'].forEach(function (id) {
         var el = $(id);
@@ -143,6 +149,13 @@
         var el = $(id);
         if (el) el.hidden = !isDev;
       });
+      // 🏫 学校管理者（@school）はレベル・XP・レベルバーを出さず、称号だけ表示
+      ['me-schooltag', 'hero-schooltag'].forEach(function (id) {
+        var el = $(id);
+        if (el) el.hidden = !isSchool;
+      });
+      if ($('me-lvbox')) $('me-lvbox').style.display = isSchool ? 'none' : '';
+      if ($('hero-lv')) $('hero-lv').style.display = isSchool ? 'none' : '';
 
       var soundBtn = $('btn-sound');
       if (soundBtn) {
@@ -1225,13 +1238,21 @@
     renderRanking: function () {
       var p = Store.profile;
       var lv = Store.levelInfo(p.xp);
+      var isSchool = Store.isSchoolAdmin(Store.currentUser);
       this.updateCloudStatus();
 
       if ($('my-name-input')) $('my-name-input').value = p.name;
       if ($('rank-user')) $('rank-user').textContent = '@' + (Store.accountName() || Store.currentUser || '');
       if ($('rank-avatar')) $('rank-avatar').innerHTML = Icon.html(Store.equippedIcon(), p.name);
-      if ($('rank-lv')) $('rank-lv').textContent = 'Lv.' + lv.level;
-      if ($('rank-xp')) $('rank-xp').textContent = p.xp.toLocaleString() + ' XP';
+      if ($('rank-lv')) {
+        $('rank-lv').textContent = 'Lv.' + lv.level;
+        $('rank-lv').style.display = isSchool ? 'none' : '';
+      }
+      if ($('rank-xp')) {
+        $('rank-xp').textContent = p.xp.toLocaleString() + ' XP';
+        $('rank-xp').style.display = isSchool ? 'none' : '';
+      }
+      if ($('rank-schooltag')) $('rank-schooltag').hidden = !isSchool;
       if ($('rank-best')) $('rank-best').textContent = 'BEST ' + (p.bestWpm || 0) + ' WPM';
       if ($('rank-verified')) {
         var rk = Store.myBadge();
@@ -1241,15 +1262,16 @@
       }
       if ($('rank-devtag')) $('rank-devtag').hidden = !Store.isFounder(Store.currentUser);
       if ($('rank-lvbar')) $('rank-lvbar').style.width = Math.round(lv.ratio * 100) + '%';
+      if ($('rank-lvbar-box')) $('rank-lvbar-box').style.display = isSchool ? 'none' : '';
       if ($('my-friend-code')) $('my-friend-code').textContent = p.id;
       if ($('rank-school-name')) {
         $('rank-school-name').textContent = Store.schoolName() ? '🏫 ' + Store.schoolName() : '🏫 未所属';
       }
       if ($('rank-title')) $('rank-title').innerHTML = Title.html(Store.equippedTitle(), Store.favoriteSong());
 
-      var rows = [{ me: true, id: p.id, name: p.name, xp: p.xp, level: lv.level, wpm: p.bestWpm, isDev: Store.isFounder(Store.currentUser), verified: Store.profile.verifiedBadge || Store.myBadge(), icon: Store.equippedIcon(), title: Store.equippedTitle(), titleSong: Store.favoriteSong() }];
+      var rows = [{ me: true, id: p.id, user: Store.accountName() || Store.currentUser || '', name: p.name, xp: p.xp, level: lv.level, wpm: p.bestWpm, isDev: Store.isFounder(Store.currentUser), school: isSchool, verified: Store.profile.verifiedBadge || Store.myBadge(), icon: Store.equippedIcon(), title: Store.equippedTitle(), titleSong: Store.favoriteSong() }];
       Store.friends.forEach(function (f) {
-        rows.push({ me: false, id: f.id, user: f.user, name: f.name, xp: f.xp, level: f.level || Store.levelInfo(f.xp).level, wpm: f.wpm || 0, isDev: !!f.isDev, verified: f.verifiedBadge || '', updated: f.updated, icon: f.icon || Icon.DEFAULT, title: f.title || '', titleSong: f.titleSong || '' });
+        rows.push({ me: false, id: f.id, user: f.user, name: f.name, xp: f.xp, level: f.level || Store.levelInfo(f.xp).level, wpm: f.wpm || 0, isDev: !!f.isDev, school: Store.isSchoolAdmin(f.user), verified: f.verifiedBadge || '', updated: f.updated, icon: f.icon || Icon.DEFAULT, title: f.title || '', titleSong: f.titleSong || '' });
       });
       rows.sort(function (a, b) { return b.xp - a.xp; });
 
@@ -1265,11 +1287,13 @@
           '<span class="rk-avatar">' + Icon.html(r.icon || Icon.DEFAULT, r.name) + '</span>' +
           '<span class="rk-main"><span class="rk-name">' + esc(r.name) +
           (r.me ? ' <small style="color:var(--violet-2)">YOU</small>' : '') +
-          (UI.nameBadges(r.isDev, r.verified)) +
+          (UI.nameBadges(r.isDev, r.verified, !!r.school)) +
           (r.title ? ' ' + Title.html(r.title, r.titleSong) : '') +
           '</span>' +
-          '<span class="rk-meta">Lv.' + r.level + ' · ' + (r.me ? '@' + esc(Store.accountName() || r.id) : (r.user ? '@' + esc(r.user) : esc(r.id))) + (r.wpm ? ' · BEST ' + r.wpm + ' WPM' : '') + '</span></span>' +
-          '<span class="rk-xp">' + Number(r.xp).toLocaleString() + ' XP</span>';
+          '<span class="rk-meta">' + (r.school ? '' : 'Lv.' + r.level + ' · ') +
+            (r.me ? '@' + esc(Store.accountName() || r.id) : (r.user ? '@' + esc(r.user) : esc(r.id))) +
+            (r.wpm ? ' · BEST ' + r.wpm + ' WPM' : '') + '</span></span>' +
+          (r.school ? '' : '<span class="rk-xp">' + Number(r.xp).toLocaleString() + ' XP</span>');
         if (!r.me) {
           var del = document.createElement('button');
           del.className = 'rk-del';
@@ -1338,10 +1362,10 @@
           '<span class="rk-avatar">' + Icon.html(r.icon || Icon.DEFAULT, r.name) + '</span>' +
           '<span class="rk-main"><span class="rk-name">' + esc(r.name) +
           (me ? ' <small style="color:var(--violet-2)">YOU</small>' : '') +
-          UI.nameBadges(Store.isFounder(r.user), r.verifiedBadge) +
+          UI.nameBadges(Store.isFounder(r.user), r.verifiedBadge, Store.isSchoolAdmin(r.user)) +
           '</span>' +
-          '<span class="rk-meta">Lv.' + r.level + ' · @' + esc(r.user) + '</span></span>' +
-          '<span class="rk-xp">' + Number(r.xp).toLocaleString() + ' XP</span>';
+          '<span class="rk-meta">' + (Store.isSchoolAdmin(r.user) ? '' : 'Lv.' + r.level + ' · ') + '@' + esc(r.user) + '</span></span>' +
+          (Store.isSchoolAdmin(r.user) ? '' : '<span class="rk-xp">' + Number(r.xp).toLocaleString() + ' XP</span>');
         host.appendChild(row);
       });
     },
@@ -1395,12 +1419,16 @@
       if ($('r-miss')) $('r-miss').textContent = payload.miss;
 
       var lv = Store.levelInfo(Store.profile.xp);
+      var isSchool = Store.isSchoolAdmin(Store.currentUser);
+      if ($('result-xp-label')) $('result-xp-label').style.display = isSchool ? 'none' : '';
+      if ($('result-xp')) $('result-xp').style.display = isSchool ? 'none' : '';
       if ($('level-line')) {
+        $('level-line').style.display = isSchool ? 'none' : '';
         $('level-line').textContent = lv.max
           ? 'Lv.' + lv.level + '（MAX LEVEL）'
           : 'Lv.' + lv.level + '　あと ' + lv.remaining.toLocaleString() + ' XP で Lv.' + (lv.level + 1);
       }
-      if ($('result-levelup')) $('result-levelup').hidden = !(afterLevel && afterLevel.leveled);
+      if ($('result-levelup')) $('result-levelup').hidden = isSchool || !(afterLevel && afterLevel.leveled);
 
       this.go('result');
     },
@@ -1705,12 +1733,15 @@
         meBtn.addEventListener('click', function () {
           var p = Store.profile;
           var lv = Store.levelInfo(p.xp);
+          var metaLine = Store.isSchoolAdmin(Store.currentUser)
+            ? '🏫 学校管理者 · BEST ' + p.bestWpm + ' WPM'
+            : 'Lv.' + lv.level + ' · ' + p.xp.toLocaleString() + ' XP · BEST ' + p.bestWpm + ' WPM';
           self.modal({
             title: 'プロフィール',
             html: '<p style="font-size:11px;color:var(--ink-mute);font-family:var(--mono)">@' + esc(Store.currentUser || '') + '</p>' +
                   '<label class="field" style="margin-top:10px"><span>ニックネーム（表示名）</span>' +
                   '<input id="profile-nick" maxlength="12" value="' + esc(p.name) + '"></label>' +
-                  '<p class="muted small" style="margin-top:6px">Lv.' + lv.level + ' · ' + p.xp.toLocaleString() + ' XP · BEST ' + p.bestWpm + ' WPM</p>' +
+                  '<p class="muted small" style="margin-top:6px">' + metaLine + '</p>' +
                   '<p class="muted small">🏫 ' + esc(Store.schoolName() || '未所属') + '</p>' +
                   '<p class="muted tiny">プレイ ' + p.plays + '回 · 勝ち ' + p.wins + ' / 負け ' + p.losses + '</p>' +
                   '<p class="muted tiny" style="margin-top:10px;font-family:var(--mono)">フレンドコード: ' + esc(p.id) + '</p>',

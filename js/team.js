@@ -405,7 +405,7 @@
       host.innerHTML = list.map(function (x) {
         return '<div class="tl-member' + (x.k === myKey ? ' is-me' : '') + '">' +
           '<span class="tlm-avatar">' + Icon.html(x.p.icon, x.p.name) + '</span>' +
-          '<span class="tlm-main"><b>' + esc(x.p.name || x.k) + '<span class="tlm-badges">' + UI.nameBadges(!!x.p.isDev, x.p.verifiedBadge) + '</span></b>' +
+          '<span class="tlm-main"><b>' + esc(x.p.name || x.k) + '<span class="tlm-badges">' + UI.nameBadges(!!x.p.isDev, x.p.verifiedBadge, Store.isSchoolAdmin(x.p.user || x.k)) + '</span></b>' +
             '<small>@' + esc(x.p.user || x.k) + (room.host === x.k ? ' · ホスト' : '') + '</small>' +
             (x.p.title ? '<span class="tlm-title">' + Title.html(x.p.title, x.p.titleSong) + '</span>' : '') +
           '</span></div>';

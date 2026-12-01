@@ -345,9 +345,11 @@
     battle.link.send({
       t: 'hello',
       name: p.name,
+      user: Store.accountName(),
       level: Store.levelInfo(p.xp).level,
       xp: p.xp,
       dev: Store.isFounder(Store.currentUser),
+      school: Store.isSchoolAdmin(Store.currentUser),
       verified: Store.myBadge(),
       icon: Store.equippedIcon(),
       title: Store.equippedTitle(),
@@ -365,9 +367,11 @@
     if (m.t === 'hello') {
       battle.opponent = {
         name: m.name || 'RIVAL',
+        user: String(m.user || ''),
         level: m.level || 1,
         xp: m.xp || 0,
         dev: !!m.dev,
+        school: !!m.school,
         verified: String(m.verified || ''),
         icon: Icon.find(m.icon) ? m.icon : Icon.DEFAULT,
         title: Title.find(m.title) ? m.title : '',

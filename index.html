@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#12102a">
 <title>TYPE BATTLE｜リアルタイム対戦タイピング</title>
 <meta name="description" content="日本語ローマ字対応。ルームコードで友達とリアルタイム対戦、ひとりでポイント稼ぎ、フレンドランキング。">
-<link rel="stylesheet" href="css/style.css?v=42">
+<link rel="stylesheet" href="css/style.css?v=43">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%236c5cff'/%3E%3Ctext x='50' y='68' font-size='54' text-anchor='middle' fill='white' font-family='sans-serif'%3E⌨%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -75,8 +75,8 @@
       <button id="btn-me" class="me-chip" aria-label="プロフィール">
         <span class="me-avatar" id="me-avatar">？</span>
         <span class="me-info">
-          <span class="me-name-row"><b id="me-name">ゲスト</b><span class="vf-badge" id="me-verified" role="img" aria-label="公式認証" hidden></span><span class="dev2-badge" id="me-devtag" title="開発者アカウント" hidden><span class="d2-icon">🛠️</span><span class="d2-text">開発者</span></span></span>
-          <small><i id="me-lv">Lv.1</i><span id="me-xp">0 XP</span></small>
+          <span class="me-name-row"><b id="me-name">ゲスト</b><span class="vf-badge" id="me-verified" role="img" aria-label="公式認証" hidden></span><span class="dev2-badge" id="me-devtag" title="開発者アカウント" hidden><span class="d2-icon">🛠️</span><span class="d2-text">開発者</span></span><span class="school2-badge" id="me-schooltag" title="学校管理者アカウント" hidden><span class="d2-icon">🏫</span><span class="d2-text">学校管理者</span></span></span>
+          <small id="me-lvbox"><i id="me-lv">Lv.1</i><span id="me-xp">0 XP</span></small>
           <small class="me-at" id="me-user">@guest</small>
         </span>
       </button>
@@ -87,7 +87,7 @@
     <!-- ================= HOME ================= -->
     <section class="screen is-active" id="screen-home">
       <div class="hero">
-        <p class="hero-kicker">ROMAJI TYPING BATTLE <span class="hero-lv" id="hero-lv">Lv.1</span> <span id="hero-title"></span> <span class="vf-badge" id="hero-verified" role="img" aria-label="公式認証" hidden></span> <span class="dev2-badge" id="hero-devtag" title="開発者アカウント" hidden><span class="d2-icon">🛠️</span><span class="d2-text">開発者</span></span></p>
+        <p class="hero-kicker">ROMAJI TYPING BATTLE <span class="hero-lv" id="hero-lv">Lv.1</span> <span id="hero-title"></span> <span class="vf-badge" id="hero-verified" role="img" aria-label="公式認証" hidden></span> <span class="dev2-badge" id="hero-devtag" title="開発者アカウント" hidden><span class="d2-icon">🛠️</span><span class="d2-text">開発者</span></span> <span class="school2-badge" id="hero-schooltag" title="学校管理者アカウント" hidden><span class="d2-icon">🏫</span><span class="d2-text">学校管理者</span></span></p>
         <h1>打って、削って、<em>勝ち抜け。</em></h1>
         <p class="hero-lead">日本語ローマ字OK（し=si/shi、つ=tsu/tu…）。ルームコードで友達とリアルタイム対戦。ひとりでもポイントを稼いでフレンドと競える。</p>
       </div>
@@ -345,7 +345,7 @@
         </div>
 
         <div class="xp-gain">
-          <span class="xp-label">獲得XP</span>
+          <span class="xp-label" id="result-xp-label">獲得XP</span>
           <strong id="result-xp">+0</strong>
           <span class="coin-gain">🪙 <b id="result-coins">+0</b></span>
           <span class="lv-up" id="result-levelup" hidden>LEVEL UP!</span>
@@ -408,8 +408,9 @@
               <span id="rank-title"></span>
               <span class="vf-badge" id="rank-verified" role="img" aria-label="公式認証" hidden></span>
               <span class="dev2-badge" id="rank-devtag" title="開発者アカウント" hidden><span class="d2-icon">🛠️</span><span class="d2-text">開発者</span></span>
+              <span class="school2-badge" id="rank-schooltag" title="学校管理者アカウント" hidden><span class="d2-icon">🏫</span><span class="d2-text">学校管理者</span></span>
             </div>
-            <div class="lv-bar"><span id="rank-lvbar"></span></div>
+            <div class="lv-bar" id="rank-lvbar-box"><span id="rank-lvbar"></span></div>
           </div>
           <button class="btn btn-ghost btn-sm" id="btn-save-name">保存</button>
         </div>
@@ -521,23 +522,23 @@
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="vendor/jsQR.js"></script>
-<script src="js/romaji.js?v=42"></script>
-<script src="js/words.js?v=42"></script>
-<script src="js/themes.js?v=42"></script>
-<script src="js/custom.js?v=42"></script>
-<script src="js/gear.js?v=42"></script>
-<script src="js/icons.js?v=42"></script>
-<script src="js/titles.js?v=42"></script>
-<script src="js/gacha.js?v=42"></script>
-<script src="js/missions.js?v=42"></script>
-<script src="js/presents.js?v=42"></script>
-<script src="js/sfx.js?v=42"></script>
-<script src="js/store.js?v=42"></script>
-<script src="js/auth.js?v=42"></script>
-<script src="js/net.js?v=42"></script>
-<script src="js/game.js?v=42"></script>
-<script src="js/team.js?v=42"></script>
-<script src="js/ui.js?v=42"></script>
-<script src="js/main.js?v=42"></script>
+<script src="js/romaji.js?v=43"></script>
+<script src="js/words.js?v=43"></script>
+<script src="js/themes.js?v=43"></script>
+<script src="js/custom.js?v=43"></script>
+<script src="js/gear.js?v=43"></script>
+<script src="js/icons.js?v=43"></script>
+<script src="js/titles.js?v=43"></script>
+<script src="js/gacha.js?v=43"></script>
+<script src="js/missions.js?v=43"></script>
+<script src="js/presents.js?v=43"></script>
+<script src="js/sfx.js?v=43"></script>
+<script src="js/store.js?v=43"></script>
+<script src="js/auth.js?v=43"></script>
+<script src="js/net.js?v=43"></script>
+<script src="js/game.js?v=43"></script>
+<script src="js/team.js?v=43"></script>
+<script src="js/ui.js?v=43"></script>
+<script src="js/main.js?v=43"></script>
 </body>
 </html>

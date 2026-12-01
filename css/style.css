@@ -1025,7 +1025,18 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
 .dev2-badge .d2-icon{font-size:11px;line-height:1}
 .dev2-badge[hidden]{display:none}
 .me-name-row .dev2-badge{padding:1px 6px;font-size:9px}
-@media (max-width:620px){ .dev2-badge .d2-text{display:none} }
+/* 学校管理者バッジ（🏫 学校管理者・@school 専用） */
+.school2-badge{
+  display:inline-flex;align-items:center;gap:4px;padding:2px 8px;border-radius:7px;
+  font-size:10px;font-weight:800;letter-spacing:.04em;white-space:nowrap;vertical-align:middle;
+  background:linear-gradient(135deg,rgba(52,199,123,.30),rgba(29,155,240,.20));
+  border:1px solid rgba(52,199,123,.65);color:#dcfce9;
+  box-shadow:0 6px 18px -10px rgba(52,199,123,.9);
+}
+.school2-badge .d2-icon{font-size:11px;line-height:1}
+.school2-badge[hidden]{display:none}
+.me-name-row .school2-badge{padding:1px 6px;font-size:9px}
+@media (max-width:620px){ .dev2-badge .d2-text, .school2-badge .d2-text{display:none} }
 
 /* 金の公式認証バッジ */
 .vf-badge.is-gold{filter:drop-shadow(0 2px 5px rgba(245,178,28,.6))}
