@@ -345,6 +345,8 @@ X（Twitter）やInstagramのような **公式認証バッジ** を、名前の
 - **ほかのユーザーから見たとき**も、フレンドランキング・校内ランキング・チーム対戦ロビー・1vs1対戦で `@school` の行には `Lv.` と `XP` を出さず、🏫 学校管理者 と `@school`（・BEST WPM）だけを表示します。判定はユーザー名 `school`（大文字小文字不問）なので、`/schools/{code}/members/school` の行にも効きます。
 - 表示はクライアント側の判定だけで完結し、`users/school` の `verifiedBadge: "gold"` / `schoolCode: "shuto"` / `nickname` / `passwordHash` には触れません（同期用に `isSchool: true` だけを書き込みます）。
 
+![学校管理者アカウント（@school）のホーム画面](screenshots/school-admin.png)
+
 ## ⚖️ ユーザー管理（公式アカウント専用）
 
 プレゼントボックスの運営欄にある **「⚖️ ユーザー管理」** は `syoumahirata` でログインしているときだけ開けます。対象のユーザー名を入れて「読み込む」と、そのユーザーの所持状況が表示されます。
