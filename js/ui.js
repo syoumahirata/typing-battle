@@ -1481,6 +1481,8 @@
         UI.renderHeader();
         UI.renderRanking();
         UI.setRankTab('school');
+        // 自分がメンバーに登録されるまで少し待って、ランキングを取り直す
+        setTimeout(function () { if (Store.schoolCode()) UI.loadSchoolTab(); }, 1500);
       }).catch(function () {
         if (msg) msg.textContent = '参加できませんでした（通信エラー）';
       });
