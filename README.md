@@ -311,6 +311,8 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 - `schoolCode` / `schoolName` はユーザーデータ（`/users/{username}.json` と LocalStorage）に保存し、メンバー登録は `/schools/{code}/members/{username}.json` に書きます（XPが変わると自動で更新）。学校を変えると前の学校のメンバーからは外れます。
 - **🎓 学年・組**: 参加画面と参加後の「学年・組」で **学年（未設定 / 1年 / 2年 / 3年）** と **組（未設定 / 1組 / 2組 / 3組）** を選べます。**3組は3年だけ**選べ、1年・2年では選択不可（3年3組から1年・2年に変えると組は未設定に戻ります）。保存値は `schoolGrade`（`'' | '1' | '2' | '3'`）と `schoolClass`（`'' | '1' | '2' | '3'`）で、`/users/{username}.json` と `/schools/{code}/members/{username}.json`、LocalStorage に同期します（`schoolAt` が新しいほうを採用）。
 - 校内ランキングの各行には「1年2組」のように学年・組が出て、**全員 / 1年 / 2年 / 3年 / 学年なし** のフィルターで絞り込めます（`@school` は未設定のままで、行には学年・組を出しません）。
+
+![校内ランキングの学年・組とフィルター](screenshots/school-grade.png)
 - 学校を追加するときは管理者が Firebase の `/schools/{code}` に `{ code, name, members: {} }` を登録し、そのコードを配布します。`shuto` はプリセットとしてコード内にもあります（`js/store.js` の `SCHOOL_PRESETS`）。
 
 
@@ -337,6 +339,8 @@ X（Twitter）やInstagramのような **公式認証バッジ** を、名前の
 - 付与・変更は公式アカウントの「⚖️ ユーザー管理」から行えます（下記）。
 
 ![公式認証バッジと開発者バッジ](screenshots/badges.png)
+
+![4色の公式認証バッジ（青・金・赤・緑）](screenshots/badges-red-green.png)
 
 ## 🏫 学校管理者アカウント（`@school`）
 
