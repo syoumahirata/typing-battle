@@ -7,7 +7,10 @@
   var MAX_HP = 400;
   var SUDDEN_AT = 60;     // 秒
   var HARD_LIMIT = 180;   // 秒（引き分け判定）
-  var COIN_REWARD_MUL = 5;   // 練習・対戦で獲得するコインの倍率（従来の5倍）
+  // 練習・対戦で獲得するコインの倍率。2026-12-01 に従来の5倍へ、2026-12-03 の v=50 で
+  // 「コインが貯まりすぎる」ため 2/3（5 × 2/3 = 3.33…）に調整した。
+  // 支払い（ショップ価格・ガチャ料金）と登録ボーナス10,000は変えない。
+  var COIN_REWARD_MUL = 10 / 3;
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -514,7 +517,8 @@
       xp = Math.round(60 + (result === 'win' ? 160 : 20) + G.keys * 0.7);
     }
 
-    // コインは練習・対戦の報酬を従来の5倍に（30秒練習で125〜175枚 / 60秒練習で275〜350枚 / 対戦勝利で300〜400枚ほど）
+    // コインは練習・対戦の報酬。2026-12-03 の v=50 で全体を 2/3 に（30秒練習で約85〜115枚 /
+    // 60秒練習で約185〜235枚 / 対戦勝利で約200〜265枚 ほど）。
     var coins;
     if (G.mode === 'solo') {
       coins = Math.round((xp * 0.1 + G.words * 1.0) * COIN_REWARD_MUL * (G.coinMul || 1));

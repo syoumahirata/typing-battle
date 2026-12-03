@@ -3,6 +3,9 @@
    ・所持済み（重複）はレア度別の固定額を還元（N:100 / R:300 / SR:500 / SSR:1,000）
    ・価格が高いアイテムほど「重み」を小さくした重み付き抽選
      （重みの合計 1000 = 100%。表示は w/10 = %）
+   ・SSR は 1つあたり重み 3（= 0.3%）に固定。残り（1000 - 3 × SSR数）を
+     SR / R / N に元の比率で配分するので、期間限定でプールが増減しても
+     どの SSR もちょうど 0.3% になる
    ・どのプールも 1,000コイン以上＝低確率で、150〜500コイン級は高確率
    ・実際の当選処理（所持・還元・装備の残り回数）は store.js の
      rollGacha() がまとめて行う（LocalStorage / Firebase に同期）
@@ -39,6 +42,9 @@
 
   var COLOR_NAME = { green: '緑', red: '赤', gold: '金' };
 
+  /** SSR 1つあたりの重み（3 / 1000 = 0.3%）。全プール共通 */
+  var SSR_WEIGHT = 3;
+
   /* ---------- プール定義（重みは合計1000） ---------- */
   var DEFS = [
     {
@@ -50,8 +56,8 @@
       unit: 500,        // 1回
       multi: 4500,      // 10連（1回×10 = 5,000 より 500 お得）
       pool: [
-        { id: 'ic_omori_gold',  w: 7,   rarity: 'SSR' },  // 12,000
-        { id: 'ic_noda_gold',   w: 7,   rarity: 'SSR' },  // 12,000
+        { id: 'ic_omori_gold',  w: 3,   rarity: 'SSR' },  // 12,000（0.3%）
+        { id: 'ic_noda_gold',   w: 3,   rarity: 'SSR' },  // 12,000（0.3%）
         /* ⏰ 期間限定（〜12/6）：CUTIE STREET 金アイコン8種は期間中だけSSRに入る */
         { id: 'ic_cs_sano',     w: 3,   rarity: 'SSR' },  // 12,000
         { id: 'ic_cs_furusawa', w: 3,   rarity: 'SSR' },  // 12,000
@@ -82,10 +88,10 @@
       unit: 400,
       multi: 3600,      // 10連（1回×10 = 4,000 より 400 お得）
       pool: [
-        { id: 't_mrs_gold',   w: 10, rarity: 'SSR' },  // 10,000
-        { id: 't_song_gold',  w: 10, rarity: 'SSR' },  // 10,000
+        { id: 't_mrs_gold',   w: 3, rarity: 'SSR' },  // 10,000（0.3%）
+        { id: 't_song_gold',  w: 3, rarity: 'SSR' },  // 10,000（0.3%）
         /* ⏰ 期間限定（〜12/6）：Wimper（金）10,000は期間中だけSSRに入る */
-        { id: 't_wimper_gold', w: 6, rarity: 'SSR' },  // 10,000
+        { id: 't_wimper_gold', w: 3, rarity: 'SSR' },  // 10,000（0.3%）
         { id: 't_mrs_red',    w: 25, rarity: 'SR'  },  //  5,000
         { id: 't_song_red',   w: 30, rarity: 'SR'  },  //  4,000
         { id: 't_mrs_green',  w: 30, rarity: 'R'   },  //  3,000
@@ -122,7 +128,7 @@
       unit: 300,
       multi: 2700,      // 10連（1回×10 = 3,000 より 300 お得）
       pool: [
-        { id: 'kb_legend', w: 20,  rarity: 'SSR' },  // 3,000
+        { id: 'kb_legend', w: 3,   rarity: 'SSR' },  // 3,000（0.3%）
         { id: 'ar_dragon', w: 40,  rarity: 'SR'  },  // 1,500
         { id: 'kb_rain',   w: 50,  rarity: 'SR'  },  // 1,200
         { id: 'ch_star',   w: 50,  rarity: 'SR'  },  // 1,200
@@ -154,42 +160,47 @@
   }
 
   /**
-   * 重みの合計を 1000（=100%）にそろえる（整数・元の比率はなるべく保つ）。
-   * 期間限定アイテムがプールに入ったり抜けたりしたときに、全体を自動で再正規化する。
+   * 重みの合計を 1000（=100%）にそろえる。
+   * SSR は重み 3（= 0.3%）で固定し、残り（1000 - 3 × SSR数）を SR / R / N に
+   * 元の比率で配分する（整数・最大剰余法）。期間限定アイテムがプールに
+   * 入ったり抜けたりしても、SSR はどれも正確に 0.3% のままになる。
    */
-  function normalize(entries) {
+  function distribute(entries, target) {
+    if (!entries.length) return;
     var total = 0;
     entries.forEach(function (e) { total += e.w; });
-    if (!total || total === 1000) return;
+    if (!total) return;
 
+    var scale = target / total;
     var parts = entries.map(function (e) {
-      var v = e.w * 1000 / total;
+      var v = e.w * scale;
       var base = Math.floor(v);
-      return { e: e, base: base, frac: v - base };
+      return { e: e, w: Math.max(1, base), frac: v - base };
     });
     var sum = 0;
-    parts.forEach(function (p) { sum += p.base; });
-    var rest = 1000 - sum;
-    parts.slice().sort(function (a, b) { return b.frac - a.frac; }).forEach(function (p, i) {
-      if (i < rest) p.base += 1;
-    });
-    parts.forEach(function (p) { p.e.w = Math.max(1, p.base); });
+    parts.forEach(function (p) { sum += p.w; });
 
-    /* 最低1にした分のずれを調整 */
-    var now = 0;
-    entries.forEach(function (e) { now += e.w; });
-    while (now !== 1000) {
-      var moved = false;
-      if (now > 1000) {
-        var big = entries.filter(function (e) { return e.w > 1; })
-          .sort(function (a, b) { return b.w - a.w; })[0];
-        if (big) { big.w -= 1; now -= 1; moved = true; }
-      } else {
-        var top = entries.slice().sort(function (a, b) { return b.w - a.w; })[0];
-        if (top) { top.w += 1; now += 1; moved = true; }
-      }
-      if (!moved) break;
+    /* 端数は小数部の大きい順に1ずつ足す（合計が target を超えたら重い所から削る） */
+    var diff = target - sum;
+    var order = parts.slice().sort(function (a, b) { return b.frac - a.frac; });
+    for (var i = 0; diff > 0 && order.length; i++) { order[i % order.length].w += 1; diff -= 1; }
+    while (diff < 0) {
+      var big = parts.filter(function (p) { return p.w > 1; })
+        .sort(function (a, b) { return b.w - a.w; })[0];
+      if (!big) break;
+      big.w -= 1; diff += 1;
     }
+    parts.forEach(function (p) { p.e.w = p.w; });
+  }
+
+  function normalize(entries) {
+    if (!entries.length) return;
+    var ssr = [], rest = [];
+    entries.forEach(function (e) { (e.rarity === 'SSR' ? ssr : rest).push(e); });
+    var target = 1000 - SSR_WEIGHT * ssr.length;
+    if (target < rest.length) target = rest.length;   // 念のため（SSRが多すぎる場合）
+    ssr.forEach(function (e) { e.w = SSR_WEIGHT; });
+    distribute(rest, target);
   }
 
   function build(def) {

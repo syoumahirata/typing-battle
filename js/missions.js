@@ -14,17 +14,18 @@
      xp    … 獲得XPの合計 */
 
   var DAILY = [
-    { id: 'd_play1', name: '練習を1回プレイ',            field: 'play',  target: 1, reward: 200, icon: '🔥' },
-    { id: 'd_play3', name: '練習か対戦を3回プレイ',       field: 'play',  target: 3, reward: 400, icon: '🎮' },
-    { id: 'd_acc95', name: '正確率95%以上でクリア',       field: 'acc95', target: 1, reward: 300, icon: '🎯' },
-    { id: 'd_win1',  name: 'リアルタイム対戦で1勝',       field: 'win',   target: 1, reward: 500, icon: '⚔️' }
+    /* 報酬は 2026-12-03 の v=50 で全体を 2/3 に（200→130 / 400→270 / 300→200 / 500→330） */
+    { id: 'd_play1', name: '練習を1回プレイ',            field: 'play',  target: 1, reward: 130, icon: '🔥' },
+    { id: 'd_play3', name: '練習か対戦を3回プレイ',       field: 'play',  target: 3, reward: 270, icon: '🎮' },
+    { id: 'd_acc95', name: '正確率95%以上でクリア',       field: 'acc95', target: 1, reward: 200, icon: '🎯' },
+    { id: 'd_win1',  name: 'リアルタイム対戦で1勝',       field: 'win',   target: 1, reward: 330, icon: '⚔️' }
   ];
 
   var MONTHLY = [
-    { id: 'm_play10',  name: '今月10回プレイ',            field: 'play',  target: 10,    reward: 1500, icon: '🔥' },
-    { id: 'm_play30',  name: '今月30回プレイ',            field: 'play',  target: 30,    reward: 3500, icon: '🎮' },
-    { id: 'm_win5',    name: '対戦で5勝',                 field: 'win',   target: 5,     reward: 3000, icon: '⚔️' },
-    { id: 'm_xp10000', name: '今月10,000 XP 獲得',        field: 'xp',    target: 10000, reward: 2500, icon: '⚡' }
+    { id: 'm_play10',  name: '今月10回プレイ',            field: 'play',  target: 10,    reward: 1000, icon: '🔥' },
+    { id: 'm_play30',  name: '今月30回プレイ',            field: 'play',  target: 30,    reward: 2300, icon: '🎮' },
+    { id: 'm_win5',    name: '対戦で5勝',                 field: 'win',   target: 5,     reward: 2000, icon: '⚔️' },
+    { id: 'm_xp10000', name: '今月10,000 XP 獲得',        field: 'xp',    target: 10000, reward: 1700, icon: '⚡' }
   ];
 
   var FIELDS = {
