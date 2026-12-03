@@ -92,6 +92,15 @@
         { id: 't_song_gold',  w: 3, rarity: 'SSR' },  // 10,000（0.3%）
         /* ⏰ 期間限定（〜12/6）：Wimper（金）10,000は期間中だけSSRに入る */
         { id: 't_wimper_gold', w: 3, rarity: 'SSR' },  // 10,000（0.3%）
+        /* CUTIE STREET メンバー別（金）10,000×8種は常設SSR（どのSSRも0.3%） */
+        { id: 't_cs_sano',     w: 3, rarity: 'SSR' },  // 10,000（0.3%）
+        { id: 't_cs_furusawa', w: 3, rarity: 'SSR' },  // 10,000（0.3%）
+        { id: 't_cs_itakura',  w: 3, rarity: 'SSR' },  // 10,000（0.3%）
+        { id: 't_cs_kawamoto', w: 3, rarity: 'SSR' },  // 10,000（0.3%）
+        { id: 't_cs_masuda',   w: 3, rarity: 'SSR' },  // 10,000（0.3%）
+        { id: 't_cs_manabe',   w: 3, rarity: 'SSR' },  // 10,000（0.3%）
+        { id: 't_cs_umeda',    w: 3, rarity: 'SSR' },  // 10,000（0.3%）
+        { id: 't_cs_sakuraba', w: 3, rarity: 'SSR' },  // 10,000（0.3%）
         { id: 't_mrs_red',    w: 25, rarity: 'SR'  },  //  5,000
         { id: 't_song_red',   w: 30, rarity: 'SR'  },  //  4,000
         { id: 't_mrs_green',  w: 30, rarity: 'R'   },  //  3,000
@@ -239,7 +248,7 @@
       def.desc = 'ショップの有料アイコン' + paid.length + '種から1つ。大森元貴（金）・野田洋次郎（金）12,000コインも狙えます。' +
         (lim.length ? '（⏰ 期間限定 ' + lim.length + '種を含む）' : '');
     } else if (def.kind === 'title') {
-      def.desc = 'ショップの称号' + paid.length + '種から1つ。「好きな曲は（金）」「生粋のミセスファン（金）」10,000コインも狙えます。' +
+      def.desc = 'ショップの称号' + paid.length + '種から1つ。「好きな曲は（金）」「生粋のミセスファン（金）」「〇〇のファン（金）」10,000コインも狙えます。' +
         (lim.length ? '（⏰ 期間限定 ' + lim.length + '種を含む）' : '');
     }
     return def;
