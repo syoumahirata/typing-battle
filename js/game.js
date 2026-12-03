@@ -69,6 +69,9 @@
     genre: 'daily',
     deck: [],
     deckIndex: 0,
+    customWords: null,
+    recentKey: null,
+    deckWordsTotal: 0,
     rnd: Math.random,
     lastResult: null
   };
@@ -81,13 +84,92 @@
     return WORDS.get('daily').words;
   }
 
-  /* ---------------- word stream ---------------- */
-  function nextWord() {
-    if (G.deckIndex >= G.deck.length) {
-      G.deck = shuffle(WORDS.get(G.genre).words, G.rnd);
-      G.deckIndex = 0;
+  /* 重複を除いた語彙（ミックスはミセスとJ-POPで同じ曲名が重なるため） */
+  function uniqueWords(list) {
+    var seen = {}, out = [];
+    (list || []).forEach(function (w) {
+      var s = String(w == null ? '' : w);
+      if (!s || seen[s]) return;
+      seen[s] = 1;
+      out.push(s);
+    });
+    return out;
+  }
+
+  /* ---------------------------------------------------------
+     出題の偏り対策：ジャンルごとに「最近出たワード」を覚えておき、
+     次のプレイではまだ出ていないワードを前半に、直近に出たワードを後半に回す。
+     （1vs1 対戦は両端末で同じ順番にする必要があるので、この並べ替えは使わない）
+     --------------------------------------------------------- */
+  var RECENT_KEY = 'tb.recentWords.v1';
+  var RECENT_LIMIT = 60;
+
+  function lsGet(k) { try { return global.localStorage ? global.localStorage.getItem(k) : null; } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (global.localStorage) global.localStorage.setItem(k, v); } catch (e) {} }
+
+  function recentKeyFor(opts) {
+    if (opts && opts.words && opts.words.length) {
+      return 'custom:' + opts.words.length + ':' + opts.words.slice(0, 6).join(',');
     }
-    return G.deck[G.deckIndex++];
+    return 'genre:' + ((opts && opts.genre) || 'daily');
+  }
+
+  function loadRecent(key) {
+    if (!key) return [];
+    var all = {};
+    try { all = JSON.parse(lsGet(RECENT_KEY) || '{}') || {}; } catch (e) { all = {}; }
+    var list = all[key];
+    if (!Array.isArray(list)) return [];
+    return list.filter(function (w) { return typeof w === 'string' && w; });
+  }
+
+  function rememberRecent(key, word) {
+    if (!key || !word) return;
+    var all = {};
+    try { all = JSON.parse(lsGet(RECENT_KEY) || '{}') || {}; } catch (e) { all = {}; }
+    var list = Array.isArray(all[key]) ? all[key] : [];
+    list = list.filter(function (w) { return typeof w === 'string' && w !== word; });
+    list.push(word);
+    var cap = Math.min(RECENT_LIMIT, Math.max(6, Math.ceil(G.deckWordsTotal * 0.6)));
+    if (list.length > cap) list = list.slice(list.length - cap);
+    all[key] = list;
+    lsSet(RECENT_KEY, JSON.stringify(all));
+  }
+
+  /** 練習用デッキ：未出題を前半、最近出たものを後半（古い→新しい順）に置く */
+  function practiceDeck(words, key) {
+    var list = uniqueWords(words);
+    G.deckWordsTotal = list.length;
+    var recent = loadRecent(key).filter(function (w) { return list.indexOf(w) >= 0; });
+    if (!recent.length) return shuffle(list, Math.random);
+    var recentSet = {};
+    recent.forEach(function (w) { recentSet[w] = 1; });
+    var fresh = list.filter(function (w) { return !recentSet[w]; });
+    return shuffle(fresh, Math.random).concat(recent);
+  }
+
+  /* ---------------- word stream ---------------- */
+  /** デッキを一周したら今のデッキ（カスタムお題も含む）を丸ごと再シャッフルする */
+  function refillDeck() {
+    var prev = G.deck.length ? G.deck[G.deck.length - 1] : null;
+    var base = G.deck.length ? G.deck.slice() : deckWords({ genre: G.genre, words: G.customWords });
+    base = uniqueWords(base);
+    G.deck = shuffle(base, G.rnd);
+    G.deckIndex = 0;
+    // 直前のお題がまた先頭に来ないように、別の位置と入れ替える
+    if (prev && G.deck.length > 1 && G.deck[0] === prev) {
+      var j = 1 + Math.floor(G.rnd() * (G.deck.length - 1));
+      G.deck[0] = G.deck[j];
+      G.deck[j] = prev;
+    }
+  }
+
+  function nextWord() {
+    if (!G.deck.length) G.deck = uniqueWords(deckWords({ genre: G.genre, words: G.customWords }));
+    if (G.deckIndex >= G.deck.length) refillDeck();
+    var w = G.deck[G.deckIndex++];
+    if (G.recentKey) rememberRecent(G.recentKey, w);
+    return w;
   }
 
   function currentWord() {
@@ -375,7 +457,9 @@
     G.genre = opts.genre || 'daily';
     G.duration = opts.duration || 60;
     G.rnd = Math.random;
-    G.deck = shuffle(deckWords(opts), G.rnd);
+    G.customWords = (opts.words && opts.words.length) ? opts.words.slice() : null;
+    G.recentKey = recentKeyFor(opts);
+    G.deck = practiceDeck(deckWords(opts), G.recentKey);
     G.deckIndex = 0;
     G.link = null;
 
@@ -400,8 +484,13 @@
     G.opponent = opts.opponent || { name: 'RIVAL', level: 1 };
     G.genre = opts.genre || 'daily';
     G.rnd = mulberry32(opts.seed || 12345);
-    G.deck = shuffle(deckWords(opts), G.rnd);
+    // 1vs1 は両端末で「同じお題・同じ順番」にするため、シード値だけで決まるシャッフルのまま。
+    // 全曲を1回ずつ通すので、長い試合でも 130曲以上から均等に出る。
+    G.customWords = (opts.words && opts.words.length) ? opts.words.slice() : null;
+    G.deck = shuffle(uniqueWords(deckWords(opts)), G.rnd);
     G.deckIndex = 0;
+    G.deckWordsTotal = G.deck.length;
+    G.recentKey = null;
 
     document.body.classList.add('mode-battle');
     document.body.classList.remove('mode-solo', 'mode-team');
@@ -468,7 +557,9 @@
     G.opponent = null;
     G.genre = (opts && opts.genre) || 'daily';
     G.rnd = Math.random;
-    G.deck = shuffle(deckWords(opts), G.rnd);
+    G.customWords = (opts && opts.words && opts.words.length) ? opts.words.slice() : null;
+    G.recentKey = recentKeyFor(opts);
+    G.deck = practiceDeck(deckWords(opts), G.recentKey);
     G.deckIndex = 0;
     G.duration = (opts && opts.duration) || 90;
     G.endsAt = (opts && opts.endsAt) || (Date.now() + G.duration * 1000);

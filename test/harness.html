@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>TYPE BATTLE — 出題ロジックのテスト</title>
+</head>
+<body>
+<script src="../js/romaji.js"></script>
+<script src="../js/words.js"></script>
+<script>
+  // game.js が参照するアプリ側の部品を最小限スタブする
+  window.Sfx = { play: function () {} };
+  window.UI = { nameBadges: function () { return ''; }, toast: function () {}, go: function () {}, modal: function () {}, countdown: function (cb) { cb(); } };
+  window.Icon = { DEFAULT: 'x', html: function () { return ''; }, find: function () { return null; } };
+  window.Title = { html: function () { return ''; }, find: function () { return null; } };
+  window.Team = { publish: function () {}, renderBoard: function () {}, isOver: function () { return false; }, resultForMe: function () { return 'win'; }, summary: function () { return null; }, reportResult: function () {} };
+  window.Store = {
+    profile: { name: 'TEST', xp: 0 },
+    currentUser: 'test',
+    settings: { genre: 'mrs' },
+    gearStats: function () { return { coinMul: 1, atkMul: 1, reduce: 0, hpBonus: 0, weapon: { icon: '' }, armor: { icon: '' } }; },
+    isFounder: function () { return false; },
+    isSchoolAdmin: function () { return false; },
+    myBadge: function () { return ''; },
+    equippedIcon: function () { return 'x'; },
+    equippedTitle: function () { return ''; },
+    favoriteSong: function () { return ''; },
+    levelInfo: function () { return { level: 1 }; }
+  };
+</script>
+<script src="../js/game.js"></script>
+<script>
+  // テスト用ヘルパー：今のお題を1語ぶん正しく打ち切る（次のお題に切り替わったら終了）
+  window.typeCurrentWord = function () {
+    var G = Game._state;
+    if (!G.running || !G.engine) return false;
+    var target = G.engine.kana, n = 0;
+    while (G.running && G.engine && G.engine.kana === target) {
+      var keys = G.engine.nextKeys();
+      if (!keys.length) return false;
+      Game.handleKey(keys[0]);
+      if (++n > 200) return false;
+    }
+    return true;
+  };
+  // テスト用ヘルパー：n 語ぶん打つ（最後の1語は engines の切れ目に合わせる）
+  window.typeWords = function (n) {
+    var done = 0;
+    while (done < n) {
+      if (!typeCurrentWord()) break;
+      done++;
+    }
+    return done;
+  };
+</script>
+</body>
+</html>
