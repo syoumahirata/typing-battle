@@ -256,6 +256,12 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 
 ![10連の結果画面（「もう1回」も10連）](screenshots/gacha-10-result.png)
 
+**重複（所持済み）の還元（v=49）** — レア度別の固定額になりました（同10連で同じ未所持アイテムを2回引いた場合も、1つ目がNEW、2つ目以降が重複）。
+
+![重複は N:100 / R:300 / SR:500 / SSR:1,000🪙 還元](screenshots/gacha-refund-v49.png)
+
+![提供割合でもランクごとの重複還元額を表示](screenshots/gacha-refund-rates-v49.png)
+
 **確率（提供割合）** — 価格が高いアイテムほど当たりにくい重み付き抽選。合計100%で、ショップのガチャ欄「提供割合を見る」からいつでも一覧を確認できます（ランクごとの重複還元額も表示されます）。
 
 | ガチャ | SSR | SR | R | N |
