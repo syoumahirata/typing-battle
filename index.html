@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#12102a">
 <title>TYPE BATTLE｜リアルタイム対戦タイピング</title>
 <meta name="description" content="日本語ローマ字対応。ルームコードで友達とリアルタイム対戦、ひとりでポイント稼ぎ、フレンドランキング。">
-<link rel="stylesheet" href="css/style.css?v=46">
+<link rel="stylesheet" href="css/style.css?v=47">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%236c5cff'/%3E%3Ctext x='50' y='68' font-size='54' text-anchor='middle' fill='white' font-family='sans-serif'%3E⌨%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -107,9 +107,9 @@
         </button>
         <button class="mode-card c-shop" data-go="shop">
           <span class="mc-icon">🛒</span>
-          <span class="mc-title">ショップ・装備</span>
-          <span class="mc-desc">コインで武器・防具・お守り・アイコンを買って、対戦を有利に。</span>
-          <span class="mc-go">装備をととのえる</span>
+          <span class="mc-title">ショップ・所持アイテム</span>
+          <span class="mc-desc">コインで武器・防具・お守り・アイコンを買って装備。持っているものは「🎒 所持アイテム」で。</span>
+          <span class="mc-go">ショップを見る</span>
         </button>
         <button class="mode-card c-rank" data-go="ranking">
           <span class="mc-icon">🏆</span>
@@ -376,12 +376,18 @@
     <section class="screen" id="screen-shop">
       <div class="screen-head">
         <button class="back" data-go="home">← もどる</button>
-        <h1>🛒 ショップ・装備</h1>
-        <p class="muted">コインで装備・アイコン・称号を買って、対戦を有利に＆自分らしく。有料装備は1回買うと<strong>2回ぶん</strong>使えます。<br>
+        <h1>🛒 ショップ・🎒 所持アイテム</h1>
+        <p class="muted" id="shop-sub">コインで装備・アイコン・称号を買って、対戦を有利に＆自分らしく。有料装備は1回買うと<strong>2回ぶん</strong>使えます。<br>
         🎮 がついた称号・アイコンは<strong>ゲームをプレイして稼いだコイン専用</strong>です（新規登録プレセントなどの配布コインでは買えません）。<br>
         🎰 <strong>ガチャなら配布コインでもOK</strong>。価格が高いアイテムほど当たりにくいので、狙ってみよう。<br>
         🎨 <strong>着せ替えテーマ</strong>は背景・配色・ボタンまでまるごと変更。買ったらその場で着せ替えできます。</p>
+        <p class="muted" id="bag-sub" hidden>持っているアイコン・称号・着せ替えテーマ・装備（残り回数つき）をカテゴリ別に並べています。ボタンひとつで装備／着せ替えができます。<br>
+        買った1点ものはショップから消えて、ここに集まります（同じものを二重に買う心配なし）。</p>
         <div class="shop-wallet">所持コイン <strong id="shop-coins">0</strong> 🪙<span class="wallet-earned">うちプレイ獲得 <strong id="shop-earned">0</strong> 🪙</span></div>
+      </div>
+      <div class="shop-tabs" role="tablist" aria-label="ショップと所持アイテム">
+        <button class="shop-tab is-on" data-shop-tab="shop" role="tab">🛒 ショップ</button>
+        <button class="shop-tab" data-shop-tab="bag" role="tab">🎒 所持アイテム<span class="shop-tab-n" id="bag-count">0</span></button>
       </div>
       <div class="shop-grid" id="shop-grid"></div>
     </section>
@@ -565,23 +571,24 @@
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="vendor/jsQR.js"></script>
-<script src="js/romaji.js?v=46"></script>
-<script src="js/words.js?v=46"></script>
-<script src="js/themes.js?v=46"></script>
-<script src="js/custom.js?v=46"></script>
-<script src="js/gear.js?v=46"></script>
-<script src="js/icons.js?v=46"></script>
-<script src="js/titles.js?v=46"></script>
-<script src="js/gacha.js?v=46"></script>
-<script src="js/missions.js?v=46"></script>
-<script src="js/presents.js?v=46"></script>
-<script src="js/sfx.js?v=46"></script>
-<script src="js/store.js?v=46"></script>
-<script src="js/auth.js?v=46"></script>
-<script src="js/net.js?v=46"></script>
-<script src="js/game.js?v=46"></script>
-<script src="js/team.js?v=46"></script>
-<script src="js/ui.js?v=46"></script>
-<script src="js/main.js?v=46"></script>
+<script src="js/romaji.js?v=47"></script>
+<script src="js/words.js?v=47"></script>
+<script src="js/themes.js?v=47"></script>
+<script src="js/custom.js?v=47"></script>
+<script src="js/gear.js?v=47"></script>
+<script src="js/icons.js?v=47"></script>
+<script src="js/limited.js?v=47"></script>
+<script src="js/titles.js?v=47"></script>
+<script src="js/gacha.js?v=47"></script>
+<script src="js/missions.js?v=47"></script>
+<script src="js/presents.js?v=47"></script>
+<script src="js/sfx.js?v=47"></script>
+<script src="js/store.js?v=47"></script>
+<script src="js/auth.js?v=47"></script>
+<script src="js/net.js?v=47"></script>
+<script src="js/game.js?v=47"></script>
+<script src="js/team.js?v=47"></script>
+<script src="js/ui.js?v=47"></script>
+<script src="js/main.js?v=47"></script>
 </body>
 </html>

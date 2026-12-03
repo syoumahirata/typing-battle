@@ -146,6 +146,172 @@
       '<circle cx="54.4" cy="46.6" r="1.8" fill="#fff8e1" opacity=".55"/>';
   }
 
+  /* =========================================================
+     CUTIE STREET（金）— 期間限定のオリジナル・アイドル風アバター
+     金背景（#3a2604→#ffd166）＋きらめきを共通ベースに、
+     髪型・髪色・メンバーカラーの衣装/リボン/マイクで8人を描き分ける
+     ========================================================= */
+  function goldSparkles() {
+    return '<path d="M10.4 9.2l1 2.8 2.8 1-2.8 1-1 2.8-1-2.8-2.8-1 2.8-1z" fill="#fff8e1" opacity=".9"/>' +
+      '<path d="M55.2 45.6l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="#fff8e1" opacity=".8"/>' +
+      '<circle cx="53.4" cy="14.6" r="1.5" fill="#fff8e1" opacity=".6"/>' +
+      '<circle cx="9.8" cy="46.4" r="1.2" fill="#fff8e1" opacity=".55"/>';
+  }
+
+  /* 後ろ髪（頭・体より先に描く） */
+  function idolBackHair(o, hair) {
+    var st = o.style;
+    if (st === 'long' || st === 'hime' || st === 'wave') {
+      return '<path d="M18 29.6c0-10.4 6.2-17.4 14-17.4s14 7 14 17.4v23.6c0 3.2-3.8 4.4-5 1.8V33.4H23v21.6c-1.2 2.6-5 1.4-5-1.8z" fill="' + hair + '"/>';
+    }
+    if (st === 'bob' || st === 'short') {
+      return '<path d="M18.8 29.8c0-9.8 6-16.6 13.2-16.6s13.2 6.8 13.2 16.6v6.6c0 5-3.2 8.2-7.2 8.2H26c-4 0-7.2-3.2-7.2-8.2z" fill="' + hair + '"/>';
+    }
+    /* twin / buns / pony は肩までのボブ */
+    return '<path d="M19 29.8c0-9.8 5.8-16.6 13-16.6s13 6.8 13 16.6v7c0 4.6-3 7.6-7 7.6H26c-4 0-7-3-7-7.6z" fill="' + hair + '"/>';
+  }
+
+  /* 大きな目・眉毛・頬・口（可愛い系） */
+  function idolFace(eye) {
+    var s = '';
+    s += '<ellipse cx="26.9" cy="30.4" rx="2.9" ry="3.5" fill="#fff"/>';
+    s += '<ellipse cx="37.1" cy="30.4" rx="2.9" ry="3.5" fill="#fff"/>';
+    s += '<ellipse cx="26.9" cy="30.8" rx="2.2" ry="2.9" fill="' + eye + '"/>';
+    s += '<ellipse cx="37.1" cy="30.8" rx="2.2" ry="2.9" fill="' + eye + '"/>';
+    s += '<circle cx="26.1" cy="29.6" r=".9" fill="#fff"/><circle cx="36.3" cy="29.6" r=".9" fill="#fff"/>';
+    s += '<circle cx="27.7" cy="32.1" r=".5" fill="#fff" opacity=".75"/><circle cx="37.9" cy="32.1" r=".5" fill="#fff" opacity=".75"/>';
+    s += '<path d="M23.8 27.2q3.1-1.5 6.2 0M34 27.2q3.1-1.5 6.2 0" stroke="#2a1b18" stroke-width=".85" fill="none" stroke-linecap="round"/>';
+    s += '<ellipse cx="22.2" cy="35" rx="2.2" ry="1.2" fill="#ff9fb4" opacity=".5"/>';
+    s += '<ellipse cx="41.8" cy="35" rx="2.2" ry="1.2" fill="#ff9fb4" opacity=".5"/>';
+    s += '<path d="M31.9 33.4v1.6" stroke="#e3b094" stroke-width=".8" stroke-linecap="round"/>';
+    s += '<path d="M30.8 36.6q1.2 1.1 2.4 0" stroke="#c9636b" stroke-width="1" fill="none" stroke-linecap="round"/>';
+    return s;
+  }
+
+  /* 前髪（サイド／センター分け／ぱっつん） */
+  function idolBangs(o, hair) {
+    var k = o.bangs;
+    if (k === 'part') {
+      return '<path d="M31.2 16.4c-6.2.4-10.6 5.2-10.6 13 2.8-4.6 6-6.8 9.4-7.6-.2 2.4.2 4.2 1.2 5.6 1-1.4 1.4-3.2 1.2-5.6 3.4.8 6.6 3 9.4 7.6 0-7.8-4.4-12.6-10.6-13z" fill="' + hair + '"/>';
+    }
+    if (k === 'side') {
+      return '<path d="M20.8 29.6c0-8.4 5-13.4 11.2-13.4 5.6 0 10 3.6 11.2 9.2-4-1.4-7.4-.4-10.2 2.4-2.6 2.6-6.4 3.4-9.8 2.2z" fill="' + hair + '"/>';
+    }
+    return '<path d="M21 29.6c0-8.2 4.9-13.2 11-13.2s11 5 11 13.2c-2.6-2.4-6.4-3.4-10.4-3.4-4.2 0-8 1-11.6 3.4z" fill="' + hair + '"/>';
+  }
+
+  /* ツインテール・お団子・ポニーテール・横髪などの個性 */
+  function idolExtras(o, hair) {
+    var st = o.style, c = o.cloth, s = '';
+    function mirrored(inner) {
+      return inner + '<g transform="translate(64 0) scale(-1 1)">' + inner + '</g>';
+    }
+    if (st === 'twin') {
+      s += mirrored('<path d="M18.2 23.6c-4.8 3-7.2 8.6-6.4 14.6.5 3.8 3.6 5.2 5.6 3.2 2-2 2.6-6.2 2-10.4z" fill="' + hair + '"/>');
+      s += '<circle cx="18.4" cy="23.8" r="2.6" fill="' + c + '"/><circle cx="18.4" cy="23.8" r="1.1" fill="#fffaf0" opacity=".85"/>';
+      s += '<circle cx="45.6" cy="23.8" r="2.6" fill="' + c + '"/><circle cx="45.6" cy="23.8" r="1.1" fill="#fffaf0" opacity=".85"/>';
+    } else if (st === 'buns') {
+      s += '<circle cx="21" cy="15.2" r="5.4" fill="' + hair + '"/><circle cx="43" cy="15.2" r="5.4" fill="' + hair + '"/>';
+      s += '<path d="M17.2 17.6q3.8 1.6 7.4 0" stroke="#000" stroke-opacity=".16" stroke-width="1.2" fill="none"/>' +
+        '<path d="M39.2 17.6q3.8 1.6 7.4 0" stroke="#000" stroke-opacity=".16" stroke-width="1.2" fill="none"/>';
+      s += '<g transform="translate(21 19.6)"><path d="M0 0-4.6-2.4v4.8z" fill="' + c + '"/><path d="M0 0 4.6-2.4v4.8z" fill="' + c + '"/><circle r="1.2" fill="#fffaf0"/></g>';
+      s += '<g transform="translate(43 19.6)"><path d="M0 0-4.6-2.4v4.8z" fill="' + c + '"/><path d="M0 0 4.6-2.4v4.8z" fill="' + c + '"/><circle r="1.2" fill="#fffaf0"/></g>';
+    } else if (st === 'pony') {
+      s += '<path d="M43.6 16.6c7 2.4 12 9.4 11.4 17.6-.4 5-3.4 7.4-5.8 5.4-2.4-2-2.8-7-2-11.4.6-3.4-.4-6.4-2.6-8.8z" fill="' + hair + '"/>';
+      s += '<circle cx="43.2" cy="18" r="2.6" fill="' + c + '"/><circle cx="43.2" cy="18" r="1.1" fill="#fffaf0" opacity=".85"/>';
+    } else if (st === 'hime') {
+      s += mirrored('<path d="M19.4 27.6h5.2v15.2c0 1.8-1.2 2.6-2.6 2.6s-2.6-.8-2.6-2.6z" fill="' + hair + '"/>');
+      s += '<g transform="translate(43.4 21) rotate(14)"><path d="M0 0-4.2-2.2v4.4z" fill="' + c + '"/><path d="M0 0 4.2-2.2v4.4z" fill="' + c + '"/><circle r="1.1" fill="#fffaf0"/></g>';
+    } else if (st === 'wave') {
+      s += mirrored('<path d="M18.2 32c-1.8 5.2-.8 10.6 1.2 15.4 1.2 2.8 4 2.6 4.6.4.6-3-1.6-6.8-2.2-10.4-.4-2-.2-3.8.6-5.4z" fill="' + hair + '"/>');
+    } else if (st === 'long') {
+      s += mirrored('<path d="M17.4 29.4v18.8c0 3.4 3.4 4.4 4.6 2.6V30.4z" fill="' + hair + '"/>');
+    } else if (st === 'bob') {
+      s += '<path d="M42.2 22.4c2.4.4 4.2 2 5 4.4-1.8-.8-3.6-.6-5.2.4z" fill="' + hair + '" opacity=".9"/>';
+    } else if (st === 'short') {
+      s += '<path d="M44.6 24.4c2.6.4 4.6 2.2 5.4 4.8-2-.8-4-.8-5.6 0z" fill="' + hair + '"/>';
+    }
+    /* 金のイヤリング */
+    s += '<circle cx="20.6" cy="35.4" r="1" fill="#fff0b8"/><circle cx="43.4" cy="35.4" r="1" fill="#fff0b8"/>';
+    return s;
+  }
+
+  function idolSVG(u, o) {
+    var hair = o.hair;
+    var s = backdrop(u, '#3a2604', '#ffd166') + goldSparkles();
+    s += '<defs>' +
+        '<linearGradient id="' + u + 'cl" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0" stop-color="' + o.clothLight + '"/><stop offset="1" stop-color="' + o.cloth + '"/></linearGradient>' +
+        '<linearGradient id="' + u + 'mc" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0" stop-color="#f9fbfd"/><stop offset=".6" stop-color="#c8d2de"/><stop offset="1" stop-color="#8b97a8"/></linearGradient>' +
+      '</defs>';
+    /* 後ろ髪 */
+    s += idolBackHair(o, hair);
+    /* 衣装（メンバーカラー）＋白い襟＋胸元のリボン */
+    s += '<path d="M11.4 64c0-11.2 9.2-19.2 20.6-19.2S52.6 52.8 52.6 64z" fill="url(#' + u + 'cl)" stroke="#5a3c10" stroke-opacity=".25" stroke-width=".8"/>';
+    s += '<path d="M26.8 45.8 32 51.2l5.2-5.4" fill="none" stroke="#fffaf0" stroke-width="1.4" stroke-linejoin="round" opacity=".95"/>';
+    s += '<path d="M32 51.6 27.6 48.6v5.8z" fill="' + o.cloth + '" stroke="#5a3c10" stroke-opacity=".3" stroke-width=".6"/>' +
+      '<path d="M32 51.6 36.4 48.6v5.8z" fill="' + o.cloth + '" stroke="#5a3c10" stroke-opacity=".3" stroke-width=".6"/>';
+    s += '<circle cx="32" cy="51.6" r="1.4" fill="' + o.clothLight + '"/>';
+    /* 首・頭・耳 */
+    s += '<rect x="29" y="38.6" width="6" height="8.2" rx="2.4" fill="#eec2a4"/>';
+    s += '<circle cx="32" cy="28.8" r="11.2" fill="#fbdcc4"/>';
+    s += '<circle cx="20.8" cy="30.6" r="2" fill="#f0c9ad"/><circle cx="43.2" cy="30.6" r="2" fill="#f0c9ad"/>';
+    /* 顔・前髪・個性 */
+    s += idolFace(o.eye);
+    s += idolBangs(o, hair);
+    s += idolExtras(o, hair);
+    /* マイクを握る手（右下） */
+    s += '<g transform="rotate(-16 47 47)">' +
+        '<rect x="44.6" y="42.6" width="3.8" height="14.4" rx="1.9" fill="#2b2f3a"/>' +
+        '<rect x="44.6" y="43.4" width="3.8" height="1.3" fill="#ffd166" opacity=".9"/>' +
+        '<ellipse cx="46.6" cy="41.6" rx="2.7" ry="3.3" fill="url(#' + u + 'mc)"/>' +
+        '<path d="M44.4 40.2h4.4M44.2 41.6h4.9M44.4 43h4.4" stroke="#6f7d8f" stroke-width=".5" opacity=".85"/>' +
+        '<ellipse cx="47.2" cy="52.2" rx="3.6" ry="2.8" fill="#fbdcc4"/>' +
+        '<path d="M44.6 51.6h5.2M44.8 53.2h4.6" stroke="#e6b99c" stroke-width=".55" stroke-linecap="round"/>' +
+      '</g>';
+    return s;
+  }
+
+  /* 期間限定（2026-12-06 23:59:59 JST まで） */
+  var LIMIT_UNTIL = '2026-12-06T23:59:59+09:00';
+  var LIMIT_LABEL = '〜12/6 期間限定';
+
+  var CUTIE = [
+    {
+      id: 'ic_cs_sano', name: '佐野愛花（金）', sub: 'CUTIE STREET・メンバーカラー赤',
+      hair: '#241a24', style: 'long', bangs: 'side', cloth: '#e0344f', clothLight: '#ff7a8d', eye: '#7a2230'
+    },
+    {
+      id: 'ic_cs_furusawa', name: '古澤里紗（金）', sub: 'CUTIE STREET・メンバーカラー黄',
+      hair: '#6b4a2f', style: 'twin', bangs: 'fringe', cloth: '#d9a51c', clothLight: '#ffe066', eye: '#7a5a12'
+    },
+    {
+      id: 'ic_cs_itakura', name: '板倉可奈（金）', sub: 'CUTIE STREET・メンバーカラーミント',
+      hair: '#3a2a24', style: 'bob', bangs: 'fringe', cloth: '#17a97b', clothLight: '#5ff0c0', eye: '#1f6b5a'
+    },
+    {
+      id: 'ic_cs_kawamoto', name: '川本笑瑠（金）', sub: 'CUTIE STREET・メンバーカラー橙',
+      hair: '#5b3a26', style: 'pony', bangs: 'side', cloth: '#d97415', clothLight: '#ffb066', eye: '#8a4514'
+    },
+    {
+      id: 'ic_cs_masuda', name: '増田彩乃（金）', sub: 'CUTIE STREET・メンバーカラー青',
+      hair: '#2e211f', style: 'wave', bangs: 'part', cloth: '#2f63c9', clothLight: '#7aa9ff', eye: '#22497a'
+    },
+    {
+      id: 'ic_cs_manabe', name: '真鍋凪咲（金）', sub: 'CUTIE STREET・メンバーカラー紫',
+      hair: '#1d1a22', style: 'hime', bangs: 'fringe', cloth: '#7b3fc4', clothLight: '#c79bff', eye: '#4b2a7a'
+    },
+    {
+      id: 'ic_cs_umeda', name: '梅田みゆ（金）', sub: 'CUTIE STREET・メンバーカラー水色',
+      hair: '#7a5636', style: 'short', bangs: 'side', cloth: '#1f95b8', clothLight: '#8ce4ff', eye: '#1f6b8a'
+    },
+    {
+      id: 'ic_cs_sakuraba', name: '桜庭遥花（金）', sub: 'CUTIE STREET・メンバーカラーピンク',
+      hair: '#4a3226', style: 'buns', bangs: 'fringe', cloth: '#d8377f', clothLight: '#ffa3cd', eye: '#8a2a5a'
+    }
+  ];
+
   var ICONS = [
     /* ---------- 標準 ---------- */
     {
@@ -330,6 +496,15 @@
     }
   ];
 
+  /* ---------- CUTIE STREET 8人（金）— 期間限定 ---------- */
+  CUTIE.forEach(function (c) {
+    ICONS.push({
+      id: c.id, name: c.name, sub: c.sub, price: 12000, playOnly: true,
+      limitedUntil: LIMIT_UNTIL, limitedLabel: LIMIT_LABEL,
+      svg: function (name, u) { return idolSVG(u, c); }
+    });
+  });
+
   var byId = {};
   ICONS.forEach(function (it) { byId[it.id] = it; });
 
@@ -337,6 +512,12 @@
 
   /* 販売・抽選に出すアイコン（retired は除外。find では従来どおり解決できる） */
   function list() { return ICONS.filter(function (it) { return !it.retired; }); }
+  /* ⏰ いまショップで買えるアイコン（期間限定の販売終了分は外す。所持品の表示は list/find を使う） */
+  function forSale() {
+    return list().filter(function (it) {
+      return !global.Limited || global.Limited.isActive(it);
+    });
+  }
   function find(id) { return byId[id] || null; }
   function nameOf(id) { var it = find(id); return it ? it.name : ''; }
 
@@ -350,6 +531,7 @@
   global.Icon = {
     DEFAULT: DEFAULT_ICON,
     list: list,
+    forSale: forSale,
     find: find,
     nameOf: nameOf,
     html: html,

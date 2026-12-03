@@ -44,13 +44,25 @@
     /* ---- 生粋のミセスファン（3色別売り／配布コイン不可） ---- */
     { id: 't_mrs_green', name: '生粋のミセスファン', price: 3000, variant: 'green', playOnly: true },
     { id: 't_mrs_red', name: '生粋のミセスファン', price: 5000, variant: 'red', playOnly: true },
-    { id: 't_mrs_gold', name: '生粋のミセスファン', price: 10000, variant: 'gold', playOnly: true }
+    { id: 't_mrs_gold', name: '生粋のミセスファン', price: 10000, variant: 'gold', playOnly: true },
+
+    /* ---- ⏰ 期間限定（2026-12-06 23:59:59 JST まで） ---- */
+    {
+      id: 't_wimper_gold', name: 'Wimper', price: 10000, variant: 'gold', playOnly: true,
+      limitedUntil: '2026-12-06T23:59:59+09:00', limitedLabel: '〜12/6 期間限定'
+    }
   ];
 
   var byId = {};
   TITLES.forEach(function (t) { byId[t.id] = t; });
 
   function list() { return TITLES.slice(); }
+  /* ⏰ いまショップで買える称号（期間限定の販売終了分は外す。所持品は list/find を使う） */
+  function forSale() {
+    return TITLES.filter(function (t) {
+      return !global.Limited || global.Limited.isActive(t);
+    });
+  }
   function find(id) { return byId[id] || null; }
 
   /** 表示テキスト（エスケープなし。textContent 用） */
@@ -79,6 +91,7 @@
 
   global.Title = {
     list: list,
+    forSale: forSale,
     find: find,
     text: text,
     html: html,

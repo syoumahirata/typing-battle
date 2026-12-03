@@ -267,52 +267,171 @@
           : '');
     },
 
+    /** 期間限定アイテムか（Limited 未読込でも落ちないように） */
+    _isLimited: function (item) {
+      return !!(global.Limited && Limited.isLimited(item));
+    },
+
+    /** 「⏰ 〜12/6 期間限定」バッジ（販売終了後は is-over） */
+    _limitedBadge: function (item) {
+      if (!UI._isLimited(item)) return '';
+      var dead = Limited.isExpired(item);
+      return '<span class="limited-badge' + (dead ? ' is-over' : '') + '">⏰ ' +
+        esc(dead ? '期間限定（販売終了）' : Limited.label(item)) + '</span>';
+    },
+
+    /** アイコンの1行カード（ショップ・所持アイテム共通） */
+    _iconCard: function (it, opts) {
+      var p = Store.profile;
+      var has = !!opts.has, on = !!opts.on;
+      var po = !!it.playOnly;
+      var btn;
+      if (on) {
+        btn = '<button class="btn btn-sm gear-btn is-on" disabled>装備中</button>';
+      } else if (has) {
+        btn = '<button class="btn btn-sm btn-ghost gear-btn" data-icon="' + it.id + '">装備する</button>';
+      } else {
+        var afford = po ? Store.earnedCoins() >= it.price : (p.coins || 0) >= it.price;
+        btn = po && !afford
+          ? '<button class="btn btn-sm btn-locked gear-btn" data-icon="' + it.id + '" disabled title="プレイで稼いだコインが足りません（配布コインでは購入できません）">🔒 ' + it.price.toLocaleString() + '</button>'
+          : '<button class="btn btn-sm btn-primary gear-btn" data-icon="' + it.id + '"' +
+            (afford ? '' : ' disabled') + '>' +
+            (it.price ? '🪙 ' + it.price.toLocaleString() : '無料') + '</button>';
+      }
+      return '<div class="icon-item' + (on ? ' is-on' : '') + (po ? ' is-po' : '') +
+          (UI._isLimited(it) ? ' is-limited' : '') + '">' +
+        '<span class="ic-thumb">' + Icon.html(it.id, p.name) + '</span>' +
+        '<span class="gi-main"><b>' + esc(it.name) + '</b><small>' + esc(it.sub) + '</small>' +
+        (UI._isLimited(it) ? UI._limitedBadge(it) : '') +
+        (po && !has ? UI._playOnlyNote(it.price, has) : '') + '</span>' +
+        btn + '</div>';
+    },
+
+    /** 称号の1行カード（ショップ・所持アイテム共通） */
+    _titleCard: function (t, opts) {
+      var p = Store.profile;
+      var song = Store.favoriteSong();
+      var has = !!opts.has, on = !!opts.on;
+      var po = !!t.playOnly;
+      var btn;
+      if (on) {
+        btn = '<button class="btn btn-sm gear-btn is-on" disabled>装備中</button>';
+      } else if (has) {
+        btn = '<button class="btn btn-sm btn-ghost gear-btn" data-title="' + t.id + '">装備する</button>';
+      } else {
+        var afford = po ? Store.earnedCoins() >= t.price : (p.coins || 0) >= t.price;
+        btn = po && !afford
+          ? '<button class="btn btn-sm btn-locked gear-btn" data-title="' + t.id + '" disabled title="プレイで稼いだコインが足りません（配布コインでは購入できません）">🔒 ' + t.price.toLocaleString() + '</button>'
+          : '<button class="btn btn-sm btn-primary gear-btn" data-title="' + t.id + '"' +
+            (afford ? '' : ' disabled') + '>🪙 ' + t.price.toLocaleString() + '</button>';
+      }
+      var editBtn = (t.song && has) ? '<button class="btn btn-ghost btn-sm title-edit" data-song-edit="1">曲名</button>' : '';
+      return '<div class="title-item' + (on ? ' is-on' : '') + (t.song ? ' is-song' : '') + (po ? ' is-po' : '') +
+          (UI._isLimited(t) ? ' is-limited' : '') + '">' +
+        '<span class="ti-main"><span class="ti-chip">' + Title.html(t.id, song) + '</span>' +
+        (UI._isLimited(t) ? UI._limitedBadge(t) : '') +
+        (po && !has ? UI._playOnlyNote(t.price, has) : '') + '</span>' +
+        '<span class="ti-btns">' + btn + editBtn + '</span></div>';
+    },
+
+    /** 着せ替えテーマの1枚カード（ショップ・所持アイテム共通） */
+    _themeCard: function (t, opts) {
+      var p = Store.profile;
+      var has = !!opts.has, on = !!opts.on;
+      var btn;
+      if (on) {
+        btn = '<button class="btn btn-sm gear-btn is-on" disabled>着せ替え中</button>';
+      } else if (has) {
+        btn = '<button class="btn btn-sm btn-ghost gear-btn" data-theme-pick="' + t.id + '">着せ替える</button>';
+      } else {
+        var afford = (p.coins || 0) >= t.price;
+        btn = '<button class="btn btn-sm btn-primary gear-btn" data-theme-pick="' + t.id + '"' +
+          (afford ? '' : ' disabled') + '>🪙 ' + t.price.toLocaleString() + '</button>';
+      }
+      return '<div class="theme-item' + (on ? ' is-on' : '') + '">' +
+        Theme.swatchHTML(t.id) +
+        '<span class="th-main">' +
+          '<span class="th-name">' + t.emoji + ' ' + esc(t.name) + '</span>' +
+          '<span class="th-desc">' + esc(t.desc) + '</span>' +
+          (has && t.price ? '<span class="th-price">所持済み</span>' : '') +
+        '</span>' +
+        '<span class="th-btns">' + btn + '</span></div>';
+    },
+
+    /** ⏰ 期間限定（12/6まで）コーナー。期間外・全部所持なら出さない */
+    buildLimitedPanel: function () {
+      if (!global.Limited) return null;
+      var ownedI = Store.ownedIcons();
+      var ownedT = Store.ownedTitles();
+      var cards = [];
+      var any = null;
+
+      Icon.forSale().forEach(function (it) {
+        if (!Limited.isLimited(it)) return;
+        any = any || it;
+        if (ownedI.indexOf(it.id) >= 0) return;
+        cards.push(UI._iconCard(it, { has: false, on: false }));
+      });
+      Title.forSale().forEach(function (t) {
+        if (!Limited.isLimited(t)) return;
+        any = any || t;
+        if (ownedT.indexOf(t.id) >= 0) return;
+        cards.push(UI._titleCard(t, { has: false, on: false }));
+      });
+      if (!any) return null;
+
+      var note = cards.length
+        ? '終了まで <b>' + esc(Limited.remaining(any)) + '</b>（12/6 23:59 JST）・ 12/7以降はショップから自動で消えます。買ったアイテムは「🎒 所持アイテム」に残り、ずっと装備できます。'
+        : '今回の期間限定アイテムは全部そろっています🎉 「🎒 所持アイテム」から装備できます（12/7以降もそのまま使えます）。';
+
+      var panel = document.createElement('div');
+      panel.className = 'panel shop-panel limited-panel';
+      panel.innerHTML =
+        '<div class="limited-head">' +
+          '<span class="limited-flame">⏰</span>' +
+          '<span class="limited-title"><b>期間限定（12/6 23:59まで）</b><small>' + note + '</small></span>' +
+          '<span class="limited-chip">' + esc(Limited.remaining(any)) + '</span>' +
+        '</div>' +
+        (cards.length ? '<div class="limited-grid">' + cards.join('') + '</div>' : '');
+      return panel;
+    },
+
     renderShop: function () {
       var host = $('shop-grid');
       if (!host) return;
       var p = Store.profile;
       if ($('shop-coins')) $('shop-coins').textContent = (p.coins || 0).toLocaleString();
       if ($('shop-earned')) $('shop-earned').textContent = Store.earnedCoins().toLocaleString();
-      var eq = p.equipped || {};
-      var owned = p.owned || [];
+      if (global.Gacha) Gacha.refresh();   // 期間限定の開始・終了をガチャのプールに反映
+
+      var tab = UI._shopTab === 'bag' ? 'bag' : 'shop';
+      Array.prototype.forEach.call(document.querySelectorAll('[data-shop-tab]'), function (b) {
+        b.classList.toggle('is-on', b.getAttribute('data-shop-tab') === tab);
+      });
+      var bagN = Store.ownedIcons().length + Store.ownedTitles().length +
+        Store.ownedThemes().length + (p.owned || []).length;
+      if ($('bag-count')) $('bag-count').textContent = bagN.toLocaleString();
+      if ($('shop-sub')) $('shop-sub').hidden = tab !== 'shop';
+      if ($('bag-sub')) $('bag-sub').hidden = tab !== 'bag';
+
       host.innerHTML = '';
 
-      host.appendChild(this.buildThemePanel());
-      host.appendChild(this.buildGachaPanel());
-      host.appendChild(this.buildIconPanel());
-      host.appendChild(this.buildTitlePanel());
+      if (tab === 'bag') {
+        host.appendChild(this.buildIconPanel('bag'));
+        host.appendChild(this.buildTitlePanel('bag'));
+        host.appendChild(this.buildThemePanel('bag'));
+        this.buildGearPanels('bag').forEach(function (el) { host.appendChild(el); });
+      } else {
+        var lim = this.buildLimitedPanel();
+        if (lim) host.appendChild(lim);
+        host.appendChild(this.buildGachaPanel());
+        host.appendChild(this.buildIconPanel('shop'));
+        host.appendChild(this.buildTitlePanel('shop'));
+        host.appendChild(this.buildThemePanel('shop'));
+        this.buildGearPanels('shop').forEach(function (el) { host.appendChild(el); });
+      }
 
-      Gear.SLOTS.forEach(function (slot) {
-        var panel = document.createElement('div');
-        panel.className = 'panel shop-panel';
-        var html = '<div class="panel-head"><h2>' + slot.icon + ' ' + esc(slot.label) + '</h2>' +
-          '<span class="muted tiny">' + esc(slot.effect) + '</span></div><div class="gear-list">';
-
-        Gear.list(slot.id).forEach(function (it) {
-          var has = owned.indexOf(it.id) >= 0;
-          var on = eq[slot.id] === it.id;
-          var btn;
-          if (on) {
-            btn = '<button class="btn btn-sm gear-btn is-on" disabled>装備中</button>';
-          } else if (has) {
-            btn = '<button class="btn btn-sm btn-ghost gear-btn" data-buy="' + slot.id + '|' + it.id + '">装備する</button>';
-          } else {
-            var afford = (p.coins || 0) >= it.price;
-            btn = '<button class="btn btn-sm btn-primary gear-btn" data-buy="' + slot.id + '|' + it.id + '"' +
-              (afford ? '' : ' disabled') + '>🪙 ' + it.price.toLocaleString() + '</button>';
-          }
-          html += '<div class="gear-item' + (on ? ' is-on' : '') + '">' +
-            '<span class="gi-icon">' + it.icon + '</span>' +
-            '<span class="gi-main"><b>' + esc(it.name) + '</b><small>' + esc(it.desc) + '</small>' +
-            (has && it.price ? '<small class="gi-uses">残り ' + Store.gearUses(it.id) + '回</small>' : '') + '</span>' +
-            btn + '</div>';
-        });
-
-        html += '</div>';
-        panel.innerHTML = html;
-        host.appendChild(panel);
-      });
-
+      /* ---- 操作（描き直すたびに付け直す） ---- */
       Array.prototype.forEach.call(host.querySelectorAll('[data-title]'), function (b) {
         b.addEventListener('click', function () {
           var id = b.getAttribute('data-title');
@@ -424,46 +543,87 @@
       });
     },
 
-    /* ---------- 🎨 着せ替えテーマ（ショップ内） ---------- */
-    buildThemePanel: function () {
-      if (!global.Theme) return document.createElement('div');
+    /** 武器・防具・お守りのパネル（ショップ=未購入のみ / 所持アイテム=所持分を残り回数つきで） */
+    buildGearPanels: function (mode) {
+      var bag = mode === 'bag';
       var p = Store.profile;
+      var eq = p.equipped || {};
+      var owned = p.owned || [];
+      var out = [];
+
+      Gear.SLOTS.forEach(function (slot) {
+        var items = Gear.list(slot.id).filter(function (it) {
+          var has = owned.indexOf(it.id) >= 0;
+          if (bag) return has;
+          return !has && it.price > 0;
+        });
+        if (!items.length) return;
+
+        var panel = document.createElement('div');
+        panel.className = 'panel shop-panel';
+        var html = '<div class="panel-head"><h2>' + (bag ? '🎒 ' : '🛒 ') + slot.icon + ' ' + esc(slot.label) + '</h2>' +
+          '<span class="muted tiny">' + esc(slot.effect) +
+          (bag ? '' : ' ・ 1回買うと' + Gear.USES_PER_BUY + '回ぶん使えます') + '</span></div><div class="gear-list">';
+
+        items.forEach(function (it) {
+          var has = owned.indexOf(it.id) >= 0;
+          var on = eq[slot.id] === it.id;
+          var btn;
+          if (on) {
+            btn = '<button class="btn btn-sm gear-btn is-on" disabled>装備中</button>';
+          } else if (has) {
+            btn = '<button class="btn btn-sm btn-ghost gear-btn" data-buy="' + slot.id + '|' + it.id + '">装備する</button>';
+          } else {
+            var afford = (p.coins || 0) >= it.price;
+            btn = '<button class="btn btn-sm btn-primary gear-btn" data-buy="' + slot.id + '|' + it.id + '"' +
+              (afford ? '' : ' disabled') + '>🪙 ' + it.price.toLocaleString() + '</button>';
+          }
+          var uses = has ? Store.gearUses(it.id) : 0;
+          html += '<div class="gear-item' + (on ? ' is-on' : '') + '">' +
+            '<span class="gi-icon">' + it.icon + '</span>' +
+            '<span class="gi-main"><b>' + esc(it.name) + '</b><small>' + esc(it.desc) + '</small>' +
+            (has && it.price
+              ? '<small class="gi-uses">残り ' + (uses === Infinity ? '∞' : uses) + '回' +
+                (uses === 0 ? '（使い切りました。ショップでもう一度買えます）' : '') + '</small>'
+              : '') + '</span>' +
+            btn + '</div>';
+        });
+
+        html += '</div>';
+        panel.innerHTML = html;
+        out.push(panel);
+      });
+
+      return out;
+    },
+
+    /* ---------- 🎨 着せ替えテーマ（ショップ / 所持アイテム） ---------- */
+    buildThemePanel: function (mode) {
+      if (!global.Theme) return document.createElement('div');
+      var bag = mode === 'bag';
       var owned = Store.ownedThemes();
       var cur = Store.equippedTheme();
       var panel = document.createElement('div');
       panel.className = 'panel shop-panel theme-panel';
 
-      var html = '<div class="panel-head"><h2>🎨 着せ替えテーマ</h2>' +
-        '<span class="muted tiny">背景・カード・ボタン・タイピング画面まで一気に変わります。買ったテーマは何度でも無料で着せ替えOK（別の端末でも引き継がれます）</span></div>' +
+      var html = '<div class="panel-head"><h2>' + (bag ? '🎒 所持している着せ替えテーマ' : '🎨 着せ替えテーマ') + '</h2>' +
+        '<span class="muted tiny">' + (bag
+          ? '着せ替え中／着せ替えるを押すと、その場で背景と配色が変わります（何度でも無料）'
+          : '背景・カード・ボタン・タイピング画面まで一気に変わります。買ったテーマは何度でも無料で着せ替えOK（別の端末でも引き継がれます）') + '</span></div>' +
         '<div class="theme-grid">';
 
+      var shown = 0;
       Theme.list().forEach(function (t) {
         var has = owned.indexOf(t.id) >= 0;
-        var on = cur === t.id;
-        var btn;
-        if (on) {
-          btn = '<button class="btn btn-sm gear-btn is-on" disabled>着せ替え中</button>';
-        } else if (has) {
-          btn = '<button class="btn btn-sm btn-ghost gear-btn" data-theme-pick="' + t.id + '">着せ替える</button>';
-        } else {
-          var afford = (p.coins || 0) >= t.price;
-          btn = '<button class="btn btn-sm btn-primary gear-btn" data-theme-pick="' + t.id + '"' +
-            (afford ? '' : ' disabled') + '>🪙 ' + t.price.toLocaleString() + '</button>';
-        }
-
-        var priceNote = has && t.price
-          ? '<span class="th-price">所持済み</span>'
-          : '';
-
-        html += '<div class="theme-item' + (on ? ' is-on' : '') + '">' +
-          Theme.swatchHTML(t.id) +
-          '<span class="th-main">' +
-            '<span class="th-name">' + t.emoji + ' ' + esc(t.name) + '</span>' +
-            '<span class="th-desc">' + esc(t.desc) + '</span>' +
-            priceNote +
-          '</span>' +
-          '<span class="th-btns">' + btn + '</span></div>';
+        if (bag !== has) return;      // ショップ＝未購入のみ／所持アイテム＝所持分のみ
+        shown += 1;
+        html += UI._themeCard(t, { has: has, on: cur === t.id });
       });
+      if (!shown) {
+        html += '<p class="muted small empty-note">' +
+          (bag ? 'まだ着せ替えテーマは持っていません。「🛒 ショップ」から買えます。' : '新しい着せ替えテーマはありません。全部そろっています🎉') +
+          '</p>';
+      }
 
       html += '</div>';
       panel.innerHTML = html;
@@ -477,8 +637,13 @@
       var panel = document.createElement('div');
       panel.className = 'panel shop-panel gacha-panel';
 
+      var hasLimited = Gacha.list().some(function (g) {
+        return g.entries.some(function (e) { return e.limited; });
+      });
       var html = '<div class="panel-head"><h2>🎰 ガチャ</h2>' +
-        '<span class="muted tiny">所持コイン（新規登録プレゼントの配布コインもOK）で回せます。🎮限定アイテムもガチャなら当たる！</span></div>' +
+        '<span class="muted tiny">所持コイン（新規登録プレゼントの配布コインもOK）で回せます。' +
+        (hasLimited ? '⏰ 期間限定アイテムもガチャなら当たる！' : '🎮 プレイ獲得コイン専用のアイテムもガチャなら当たる！') +
+        '</span></div>' +
         '<div class="gacha-grid">';
 
       Gacha.list().forEach(function (g) {
@@ -513,6 +678,7 @@
 
     /** ガチャの確認ポップアップ（ここではコインを減らさない） */
     runGacha: function (typeId, count) {
+      if (global.Gacha) Gacha.refresh();
       var def = Gacha.find(typeId);
       if (!def) return;
       var n = count === 5 ? 5 : 1;
@@ -858,9 +1024,9 @@
     openPresentForm: function () {
       if (!Store.isFounder(Store.currentUser)) return;
 
-      var iconOpts = Icon.list().filter(function (i) { return i.price > 0; })
+      var iconOpts = Icon.forSale().filter(function (i) { return i.price > 0; })
         .map(function (i) { return '<option value="icon:' + i.id + '">🎨 ' + esc(i.name) + '（' + i.price.toLocaleString() + '）</option>'; }).join('');
-      var titleOpts = Title.list().filter(function (t) { return t.price > 0; })
+      var titleOpts = Title.forSale().filter(function (t) { return t.price > 0; })
         .map(function (t) {
           var nm = t.song ? '好きな曲は' : t.name;
           return '<option value="title:' + t.id + '">🏷️ ' + esc(nm) + '（' + t.price.toLocaleString() + '）</option>';
@@ -1147,43 +1313,34 @@
       });
     },
 
-    /* ---------- 称号（ショップ内） ---------- */
-    buildTitlePanel: function () {
-      var p = Store.profile;
+    /* ---------- 称号（ショップ / 所持アイテム） ---------- */
+    buildTitlePanel: function (mode) {
+      var bag = mode === 'bag';
       var owned = Store.ownedTitles();
       var cur = Store.equippedTitle();
-      var song = Store.favoriteSong();
       var panel = document.createElement('div');
       panel.className = 'panel shop-panel title-panel';
 
-      var html = '<div class="panel-head"><h2>🏷️ 称号</h2>' +
-        '<span class="muted tiny">1回買うとずっと使えます。装備するとヘッダー・ランキング・対戦画面に並びます</span></div>' +
+      var html = '<div class="panel-head"><h2>' + (bag ? '🎒 所持している称号' : '🏷️ 称号') + '</h2>' +
+        '<span class="muted tiny">' + (bag
+          ? 'ワンタップで装備。装備するとヘッダー・ランキング・対戦画面に並びます'
+          : '1回買うとずっと使えます。購入すると「🎒 所持アイテム」に移ります') + '</span></div>' +
         '<div class="title-grid">';
 
+      var shown = 0;
       Title.list().forEach(function (t) {
         var has = owned.indexOf(t.id) >= 0;
-        var on = cur === t.id;
-        var po = !!t.playOnly;
-        var btn;
-        if (on) {
-          btn = '<button class="btn btn-sm gear-btn is-on" disabled>装備中</button>';
-        } else if (has) {
-          btn = '<button class="btn btn-sm btn-ghost gear-btn" data-title="' + t.id + '">装備する</button>';
-        } else {
-          var afford = po ? Store.earnedCoins() >= t.price : (p.coins || 0) >= t.price;
-          btn = po && !afford
-            ? '<button class="btn btn-sm btn-locked gear-btn" data-title="' + t.id + '" disabled title="プレイで稼いだコインが足りません（配布コインでは購入できません）">🔒 ' + t.price.toLocaleString() + '</button>'
-            : '<button class="btn btn-sm btn-primary gear-btn" data-title="' + t.id + '"' +
-              (afford ? '' : ' disabled') + '>🪙 ' + t.price.toLocaleString() + '</button>';
-        }
-
-        var editBtn = (t.song && has) ? '<button class="btn btn-ghost btn-sm title-edit" data-song-edit="1">曲名</button>' : '';
-        var poNote = po ? UI._playOnlyNote(t.price, has) : '';
-
-        html += '<div class="title-item' + (on ? ' is-on' : '') + (t.song ? ' is-song' : '') + (po ? ' is-po' : '') + '">' +
-          '<span class="ti-main"><span class="ti-chip">' + Title.html(t.id, song) + '</span>' + poNote + '</span>' +
-          '<span class="ti-btns">' + btn + editBtn + '</span></div>';
+        if (bag !== has) return;                  // ショップ＝未購入のみ／所持アイテム＝所持分のみ
+        if (!bag && UI._isLimited(t)) return;     // 期間限定は「⏰ 期間限定」コーナーにまとめる
+        if (!bag && global.Limited && !Limited.isActive(t)) return;
+        shown += 1;
+        html += UI._titleCard(t, { has: has, on: cur === t.id });
       });
+      if (!shown) {
+        html += '<p class="muted small empty-note">' +
+          (bag ? 'まだ称号は持っていません。「🛒 ショップ」から買えます。' : '買える称号はありません。全部そろっています🎉') +
+          '</p>';
+      }
 
       html += '</div>';
       panel.innerHTML = html;
@@ -1210,41 +1367,35 @@
       });
     },
 
-    /* ---------- アイコン（ショップ内） ---------- */
-    buildIconPanel: function () {
+    /* ---------- アイコン（ショップ / 所持アイテム） ---------- */
+    buildIconPanel: function (mode) {
+      var bag = mode === 'bag';
       var p = Store.profile;
       var owned = Store.ownedIcons();
       var cur = Store.equippedIcon();
       var panel = document.createElement('div');
       panel.className = 'panel shop-panel icon-panel';
 
-      var html = '<div class="panel-head"><h2>🎨 アイコン</h2>' +
-        '<span class="muted tiny">コインで購入・装備すると、ヘッダー・ランキング・対戦画面に表示されます</span></div>' +
+      var html = '<div class="panel-head"><h2>' + (bag ? '🎒 所持しているアイコン' : '🎨 アイコン') + '</h2>' +
+        '<span class="muted tiny">' + (bag
+          ? 'ワンタップで装備。装備すると、ヘッダー・ランキング・対戦画面に表示されます'
+          : 'コインで購入・装備すると、ヘッダー・ランキング・対戦画面に表示されます。買ったアイコンは「🎒 所持アイテム」に移ります') + '</span></div>' +
         '<div class="icon-grid">';
 
+      var shown = 0;
       Icon.list().forEach(function (it) {
         var has = owned.indexOf(it.id) >= 0;
-        var on = cur === it.id;
-        var po = !!it.playOnly;
-        var btn;
-        if (on) {
-          btn = '<button class="btn btn-sm gear-btn is-on" disabled>装備中</button>';
-        } else if (has) {
-          btn = '<button class="btn btn-sm btn-ghost gear-btn" data-icon="' + it.id + '">装備する</button>';
-        } else {
-          var afford = po ? Store.earnedCoins() >= it.price : (p.coins || 0) >= it.price;
-          btn = po && !afford
-            ? '<button class="btn btn-sm btn-locked gear-btn" data-icon="' + it.id + '" disabled title="プレイで稼いだコインが足りません（配布コインでは購入できません）">🔒 ' + it.price.toLocaleString() + '</button>'
-            : '<button class="btn btn-sm btn-primary gear-btn" data-icon="' + it.id + '"' +
-              (afford ? '' : ' disabled') + '>' +
-              (it.price ? '🪙 ' + it.price.toLocaleString() : '無料') + '</button>';
-        }
-        html += '<div class="icon-item' + (on ? ' is-on' : '') + (po ? ' is-po' : '') + '">' +
-          '<span class="ic-thumb">' + Icon.html(it.id, p.name) + '</span>' +
-          '<span class="gi-main"><b>' + esc(it.name) + '</b><small>' + esc(it.sub) + '</small>' +
-          (po ? UI._playOnlyNote(it.price, has) : '') + '</span>' +
-          btn + '</div>';
+        if (bag !== has) return;                  // ショップ＝未購入のみ／所持アイテム＝所持分のみ
+        if (!bag && UI._isLimited(it)) return;    // 期間限定は「⏰ 期間限定」コーナーにまとめる
+        if (!bag && global.Limited && !Limited.isActive(it)) return;
+        shown += 1;
+        html += UI._iconCard(it, { has: has, on: cur === it.id });
       });
+      if (!shown) {
+        html += '<p class="muted small empty-note">' +
+          (bag ? 'まだアイコンは持っていません。' : '買えるアイコンはありません。全部そろっています🎉') +
+          '</p>';
+      }
 
       html += '</div>';
       panel.innerHTML = html;
@@ -1882,6 +2033,15 @@
 
       Array.prototype.forEach.call(document.querySelectorAll('[data-rtab]'), function (b) {
         b.addEventListener('click', function () { UI.setRankTab(b.getAttribute('data-rtab')); });
+      });
+
+      /* 🛒 ショップ / 🎒 所持アイテム のタブ切り替え */
+      Array.prototype.forEach.call(document.querySelectorAll('[data-shop-tab]'), function (b) {
+        b.addEventListener('click', function () {
+          UI._shopTab = b.getAttribute('data-shop-tab') === 'bag' ? 'bag' : 'shop';
+          UI.renderShop();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
       });
 
       var schoolJoin = $('btn-school-join');

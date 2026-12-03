@@ -28,13 +28,22 @@
       kind: 'icon',
       name: 'アイコンガチャ',
       icon: '🎨',
-      desc: 'ショップの有料アイコン11種から1つ。大森元貴（金）・野田洋次郎（金）12,000コインも狙えます。',
+      desc: 'ショップの有料アイコンから1つ。大森元貴（金）・野田洋次郎（金）12,000コインも狙えます。',
       unit: 500,        // 1回
       multi: 2250,      // 5連（1回×5 = 2,500 より 250 お得）
       refundRate: 0.35, // 所持済み（重複）のとき 1回料金の35%を還元
       pool: [
         { id: 'ic_omori_gold',  w: 7,   rarity: 'SSR' },  // 12,000
         { id: 'ic_noda_gold',   w: 7,   rarity: 'SSR' },  // 12,000
+        /* ⏰ 期間限定（〜12/6）：CUTIE STREET 金アイコン8種は期間中だけSSRに入る */
+        { id: 'ic_cs_sano',     w: 3,   rarity: 'SSR' },  // 12,000
+        { id: 'ic_cs_furusawa', w: 3,   rarity: 'SSR' },  // 12,000
+        { id: 'ic_cs_itakura',  w: 3,   rarity: 'SSR' },  // 12,000
+        { id: 'ic_cs_kawamoto', w: 3,   rarity: 'SSR' },  // 12,000
+        { id: 'ic_cs_masuda',   w: 3,   rarity: 'SSR' },  // 12,000
+        { id: 'ic_cs_manabe',   w: 3,   rarity: 'SSR' },  // 12,000
+        { id: 'ic_cs_umeda',    w: 3,   rarity: 'SSR' },  // 12,000
+        { id: 'ic_cs_sakuraba', w: 3,   rarity: 'SSR' },  // 12,000
         /* 無印の大森元貴（10,000）は廃止 → プールから外し、割合は全体で再正規化 */
         { id: 'ic_fujisawa',    w: 18,  rarity: 'SR'  },  //  7,500
         { id: 'ic_wakai',       w: 18,  rarity: 'SR'  },  //  7,500
@@ -52,13 +61,15 @@
       kind: 'title',
       name: '称号ガチャ',
       icon: '🏷️',
-      desc: 'ショップの称号26種から1つ。「好きな曲は（金）」「生粋のミセスファン（金）」10,000コインも狙えます。',
+      desc: 'ショップの称号から1つ。「好きな曲は（金）」「生粋のミセスファン（金）」10,000コインも狙えます。',
       unit: 400,
       multi: 1800,
       refundRate: 0.35,
       pool: [
         { id: 't_mrs_gold',   w: 10, rarity: 'SSR' },  // 10,000
         { id: 't_song_gold',  w: 10, rarity: 'SSR' },  // 10,000
+        /* ⏰ 期間限定（〜12/6）：Wimper（金）10,000は期間中だけSSRに入る */
+        { id: 't_wimper_gold', w: 6, rarity: 'SSR' },  // 10,000
         { id: 't_mrs_red',    w: 25, rarity: 'SR'  },  //  5,000
         { id: 't_song_red',   w: 30, rarity: 'SR'  },  //  4,000
         { id: 't_mrs_green',  w: 30, rarity: 'R'   },  //  3,000
@@ -127,6 +138,45 @@
     return item.name;
   }
 
+  /**
+   * 重みの合計を 1000（=100%）にそろえる（整数・元の比率はなるべく保つ）。
+   * 期間限定アイテムがプールに入ったり抜けたりしたときに、全体を自動で再正規化する。
+   */
+  function normalize(entries) {
+    var total = 0;
+    entries.forEach(function (e) { total += e.w; });
+    if (!total || total === 1000) return;
+
+    var parts = entries.map(function (e) {
+      var v = e.w * 1000 / total;
+      var base = Math.floor(v);
+      return { e: e, base: base, frac: v - base };
+    });
+    var sum = 0;
+    parts.forEach(function (p) { sum += p.base; });
+    var rest = 1000 - sum;
+    parts.slice().sort(function (a, b) { return b.frac - a.frac; }).forEach(function (p, i) {
+      if (i < rest) p.base += 1;
+    });
+    parts.forEach(function (p) { p.e.w = Math.max(1, p.base); });
+
+    /* 最低1にした分のずれを調整 */
+    var now = 0;
+    entries.forEach(function (e) { now += e.w; });
+    while (now !== 1000) {
+      var moved = false;
+      if (now > 1000) {
+        var big = entries.filter(function (e) { return e.w > 1; })
+          .sort(function (a, b) { return b.w - a.w; })[0];
+        if (big) { big.w -= 1; now -= 1; moved = true; }
+      } else {
+        var top = entries.slice().sort(function (a, b) { return b.w - a.w; })[0];
+        if (top) { top.w += 1; now += 1; moved = true; }
+      }
+      if (!moved) break;
+    }
+  }
+
   function build(def) {
     var entries = [];
     def.pool.forEach(function (row) {
@@ -135,25 +185,46 @@
         if (global.console) global.console.warn('[gacha] カタログにないアイテム: ' + row.id);
         return;
       }
+      /* 期間限定の販売が終わったアイテムはプールから外す（所持・装備には影響しない） */
+      if (global.Limited && !global.Limited.isActive(item)) return;
       entries.push({
         kind: def.kind,
         id: row.id,
         name: labelOf(def.kind, item),
         price: item.price || 0,
         rarity: TIERS[row.rarity] ? row.rarity : 'N',
-        w: row.w
+        w: row.w,
+        limited: !!(global.Limited && global.Limited.isLimited(item))
       });
     });
+    normalize(entries);
     var total = 0;
     entries.forEach(function (e) { total += e.w; });
     entries.forEach(function (e) { e.p = e.w / (total || 1); });
     def.entries = entries;
     def.totalWeight = total;
     def.refund = Math.round(def.unit * def.refundRate);
+
+    /* 提供内容の説明（ショップの品ぞろえに合わせて自動で書き換え） */
+    var paid = entries.filter(function (e) { return e.price > 0; });
+    var lim = entries.filter(function (e) { return e.limited; });
+    if (def.kind === 'icon') {
+      def.desc = 'ショップの有料アイコン' + paid.length + '種から1つ。大森元貴（金）・野田洋次郎（金）12,000コインも狙えます。' +
+        (lim.length ? '（⏰ 期間限定 ' + lim.length + '種を含む）' : '');
+    } else if (def.kind === 'title') {
+      def.desc = 'ショップの称号' + paid.length + '種から1つ。「好きな曲は（金）」「生粋のミセスファン（金）」10,000コインも狙えます。' +
+        (lim.length ? '（⏰ 期間限定 ' + lim.length + '種を含む）' : '');
+    }
     return def;
   }
 
   DEFS.forEach(build);
+
+  /** 期間が切り替わったときにプールを組み直す（ショップを開いたときなどに呼ぶ） */
+  function refresh() {
+    DEFS.forEach(build);
+    return audit();
+  }
 
   function list() { return DEFS.slice(); }
   function find(id) {
@@ -236,11 +307,11 @@
         }
       }
 
-      // 有料カタログの取りこぼし
+      // 有料カタログの取りこぼし（期間限定は「いま売っているもの」だけで見る）
       var ids = def.entries.map(function (e) { return e.id; });
       var all = [];
-      if (def.kind === 'icon') all = Icon.list();
-      if (def.kind === 'title') all = Title.list();
+      if (def.kind === 'icon') all = Icon.forSale ? Icon.forSale() : Icon.list();
+      if (def.kind === 'title') all = Title.forSale ? Title.forSale() : Title.list();
       if (def.kind === 'gear') all = Gear.allIds().map(function (id) { return Gear.findAny(id).item; });
       all.forEach(function (it) {
         if (it.price > 0 && ids.indexOf(it.id) < 0) issues.push(def.id + ': ' + it.name + ' がガチャに入っていません');
@@ -254,6 +325,7 @@
     TIER_ORDER: TIER_ORDER,
     list: list,
     find: find,
+    refresh: refresh,
     draw: draw,
     drawOnce: drawOnce,
     tierRows: tierRows,

@@ -1887,6 +1887,9 @@
   function buyTitle(id, song) {
     var t = Title.find(id);
     if (!t) return { ok: false, error: '称号が見つかりません' };
+    if (global.Limited && global.Limited.isExpired(t)) {
+      return { ok: false, error: '⏰ 「' + t.name + '」の期間限定販売は終了しました（すでに持っている人は、そのまま装備できます）' };
+    }
     if (ownsTitle(id)) return { ok: false, error: 'すでに持っています' };
     if (t.playOnly && earnedCoins() < t.price) {
       return { ok: false, error: '「' + t.name + '」はプレイで稼いだコイン専用です（プレイ獲得コインがあと ' + (t.price - earnedCoins()).toLocaleString() + ' 🪙 必要）' };
@@ -2100,6 +2103,9 @@
     var it = Icon.find(id);
     if (!it) return { ok: false, error: 'アイコンが見つかりません' };
     if (it.retired) return { ok: false, error: 'このアイコンは販売を終了しました' };
+    if (global.Limited && global.Limited.isExpired(it)) {
+      return { ok: false, error: '⏰ 「' + it.name + '」の期間限定販売は終了しました（すでに持っている人は、そのまま装備できます）' };
+    }
     if (ownsIcon(id)) return { ok: false, error: 'すでに持っています' };
     if (!Array.isArray(data.profile.ownedIcons)) data.profile.ownedIcons = defaultIcons();
     if (!it.price) {
