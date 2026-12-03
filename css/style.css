@@ -928,6 +928,8 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
 .gacha-rates-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:800;color:var(--ink)}
 .grh-price{font-family:var(--mono);font-size:11px;color:var(--yellow)}
 .gacha-rates{max-height:52vh;overflow:auto;margin-top:10px;display:flex;flex-direction:column;gap:10px;padding-right:2px}
+/* フレックスの子は縮むので、ランクの箱が潰れて行が隠れないよう固定（v=54 でSSR 11種に増えたときに発覚） */
+.gacha-rates > .gr-tier{flex:0 0 auto}
 .gr-tier{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:rgba(0,0,0,.22)}
 .gr-tier-head{display:flex;align-items:center;gap:8px;padding:7px 9px;background:rgba(255,255,255,.04)}
 .gr-tier-name{flex:1;font-size:11px;color:var(--ink-dim)}
