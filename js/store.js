@@ -403,8 +403,8 @@
       wins: p.wins,
       plays: p.plays,
       bestWpm: p.bestWpm,
-      coins: p.coins || 0,
-      earnedCoins: p.earnedCoins || 0,
+      coins: Math.max(0, Math.round(Number(p.coins) || 0)),
+      earnedCoins: Math.min(Math.max(0, Math.round(Number(p.earnedCoins) || 0)), Math.max(0, Math.round(Number(p.coins) || 0))),
       ownedGear: p.owned || [],
       equipped: Object.assign({}, p.equipped || Gear.DEFAULTS, { icon: equippedIcon() }),
       ownedIcons: ownedIcons(),
@@ -549,6 +549,7 @@
       if (data.profile.coins < FOUNDER_COINS) data.profile.coins = FOUNDER_COINS;
       if (data.profile.earnedCoins < FOUNDER_COINS) data.profile.earnedCoins = FOUNDER_COINS;
     }
+    clampEarned(data.profile);   // 読み込み時も earnedCoins <= coins に揃える
     save();
 
     refreshSelf(key).then(function () {   // クラウドから最新を取得（失敗しても無視）
@@ -985,6 +986,11 @@
       });
     }
 
+    // クラウド側が古い（earnedCoins > coins）データでも、手元では必ず整合させる
+    var earnedBefore = p.earnedCoins;
+    clampEarned(p);
+    if (earnedBefore !== p.earnedCoins) changed = true;
+
     if (changed) save();
     return changed;
   }
@@ -1257,6 +1263,7 @@
       data.profile.founderLv72 = true;
     }
     setSession(key);   // ← リロード後もログイン状態を保つ
+    clampEarned(data.profile);   // 別の端末の古いデータを取り込んでも earnedCoins <= coins を守る
     save();
   }
 
@@ -1293,9 +1300,41 @@
   }
 
   /* ---------------- coins & gear ---------------- */
+  /**
+   * earnedCoins を「0以上・coins以下」に揃える（earnedCoins <= coins を必ず守る）。
+   * 通常の消費は配布コイン（coins - earnedCoins）から先に減るので、
+   * 配布コインが残っているうちは earnedCoins は減らず、配布コインを超えた分だけ減る。
+   */
+  function clampEarned(p) {
+    if (!p) return 0;
+    var coins = Math.round(Number(p.coins) || 0);
+    if (!isFinite(coins) || coins < 0) coins = 0;
+    p.coins = coins;
+    var earned = Math.round(Number(p.earnedCoins) || 0);
+    if (!isFinite(earned) || earned < 0) earned = 0;
+    if (earned > coins) earned = coins;
+    p.earnedCoins = earned;
+    return earned;
+  }
+
+  /** 所持コインから支払う（配布コインから先に消費し、earnedCoins <= coins を保つ） */
+  function spendCoins(n) {
+    var p = data.profile;
+    var cost = Math.max(0, Math.round(Number(n) || 0));
+    p.coins = Math.max(0, Math.round((Number(p.coins) || 0) - cost));
+    clampEarned(p);
+    return p.coins;
+  }
+
   /** プレイで稼いだコイン（限定アイテムの購入に使える分） */
   function earnedCoins() {
-    return Math.max(0, Math.round((data && data.profile && data.profile.earnedCoins) || 0));
+    var p = data && data.profile;
+    if (!p) return 0;
+    var earned = Math.round(Number(p.earnedCoins) || 0);
+    var coins = Math.round(Number(p.coins) || 0);
+    if (!isFinite(earned) || earned < 0) earned = 0;
+    if (!isFinite(coins) || coins < 0) coins = 0;
+    return Math.min(earned, coins);
   }
 
   function addCoins(n) {
@@ -1307,6 +1346,7 @@
       if (typeof p.earnedCoins !== 'number') p.earnedCoins = 0;
       p.earnedCoins = Math.max(0, Math.round(p.earnedCoins + amount));
     }
+    clampEarned(p);
     save(); pushCloud(1500);
     return p.coins;
   }
@@ -1322,7 +1362,7 @@
     if (!data.profile.gearUses || typeof data.profile.gearUses !== 'object') data.profile.gearUses = {};
     if (!it.price) { data.profile.owned.push(id); save(); return { ok: true, item: it, free: true }; }
     if ((data.profile.coins || 0) < it.price) return { ok: false, error: 'コインが足りません' };
-    data.profile.coins = Math.round((data.profile.coins || 0) - it.price);
+    spendCoins(it.price);
     data.profile.owned.push(id);
     data.profile.gearUses[id] = Gear.USES_PER_BUY;   // 1回購入ごとに2回ぶん
     data.profile.gearUsesAt = Date.now();
@@ -1409,7 +1449,9 @@
     if (!Array.isArray(p.owned)) p.owned = defaultOwned();
     if (!p.gearUses || typeof p.gearUses !== 'object') p.gearUses = {};
 
-    p.coins = Math.round((p.coins || 0) - cost);
+    // 消費はここで確定（配布コインから先に減らし、earnedCoins <= coins にクランプ）
+    // 重複還元はクランプ後に coins へ足す（還元で earnedCoins が不当に残らないように）
+    spendCoins(cost);
 
     var refundFallback = (global.Gacha && global.Gacha.REFUND) || { N: 100, R: 300, SR: 500, SSR: 1000 };
     var refundPer = function (e) {
@@ -1739,7 +1781,7 @@
           xp: Number(c.xp) || 0,
           level: Number(c.level) || levelInfo(Number(c.xp) || 0).level,
           coins: Math.max(0, Math.round(Number(c.coins) || 0)),
-          earnedCoins: Math.max(0, Math.round(Number(c.earnedCoins) || 0)),
+          earnedCoins: Math.min(Math.max(0, Math.round(Number(c.earnedCoins) || 0)), Math.max(0, Math.round(Number(c.coins) || 0))),
           ownedIcons: Array.isArray(c.ownedIcons) ? c.ownedIcons.filter(function (id) { return !!Icon.find(id); }) : [],
           ownedTitles: Array.isArray(c.ownedTitles) ? c.ownedTitles.filter(function (id) { return !!Title.find(id); }) : [],
           ownedGear: Array.isArray(c.ownedGear) ? c.ownedGear.filter(function (id) { return !!Gear.findAny(id); }) : [],
@@ -1782,6 +1824,8 @@
           patch.coins = coins;
           if (o.earnedToo) { earned = Math.max(0, earned - take); patch.earnedCoins = earned; }
         }
+        // 没収後も earnedCoins <= coins を守る（古い不整合データの補正も兼ねる）
+        if (earned > coins) { earned = coins; patch.earnedCoins = earned; if (patch.coins === undefined) patch.coins = coins; }
 
         // --- アイコン ---
         if (Array.isArray(o.icons) && o.icons.length) {
@@ -1899,8 +1943,9 @@
       return { ok: false, error: '「' + t.name + '」はプレイで稼いだコイン専用です（プレイ獲得コインがあと ' + (t.price - earnedCoins()).toLocaleString() + ' 🪙 必要）' };
     }
     if ((data.profile.coins || 0) < t.price) return { ok: false, error: 'コインが足りません' };
-    data.profile.coins = Math.round((data.profile.coins || 0) - t.price);
+    spendCoins(t.price);
     if (t.playOnly) data.profile.earnedCoins = Math.max(0, earnedCoins() - t.price);
+    clampEarned(data.profile);
     if (!Array.isArray(data.profile.ownedTitles)) data.profile.ownedTitles = [];
     data.profile.ownedTitles.push(id);
     if (t.song) data.profile.favoriteSong = Title.cleanSong(song);
@@ -2121,8 +2166,9 @@
       return { ok: false, error: '「' + it.name + '」はプレイで稼いだコイン専用です（プレイ獲得コインがあと ' + (it.price - earnedCoins()).toLocaleString() + ' 🪙 必要）' };
     }
     if ((data.profile.coins || 0) < it.price) return { ok: false, error: 'コインが足りません' };
-    data.profile.coins = Math.round((data.profile.coins || 0) - it.price);
+    spendCoins(it.price);
     if (it.playOnly) data.profile.earnedCoins = Math.max(0, earnedCoins() - it.price);
+    clampEarned(data.profile);
     data.profile.ownedIcons.push(id);
     save(); pushCloud(1000);
     return { ok: true, item: it };
@@ -2173,7 +2219,7 @@
       return { ok: true, item: t, free: true };
     }
     if ((data.profile.coins || 0) < t.price) return { ok: false, error: 'コインが足りません' };
-    data.profile.coins = Math.round((data.profile.coins || 0) - t.price);
+    spendCoins(t.price);
     data.profile.ownedThemes.push(id);
     save(); pushCloud(1000);
     return { ok: true, item: t };
