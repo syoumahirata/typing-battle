@@ -1385,7 +1385,7 @@
   /**
    * ガチャを回す。料金は coins（配布コインを含む所持コイン）から引く。
    * ・未所持のアイコン／称号 → その場で解放（ownedIcons / ownedTitles）
-   * ・所持済み（重複） → 1回料金の35%を coins に還元（earnedCoins には足さない）
+   * ・所持済み（重複） → レア度別の固定額を coins に還元（N:100 / R:300 / SR:500 / SSR:1,000・earnedCoins には足さない）
    * ・装備 → owned に入れ、残り使用回数（gearUses）に +2回
    * 抽選は js/gacha.js、保存はここでまとめて1回だけ行う。
    */
@@ -1411,7 +1411,11 @@
 
     p.coins = Math.round((p.coins || 0) - cost);
 
-    var refundPer = def.refund;
+    var refundFallback = (global.Gacha && global.Gacha.REFUND) || { N: 100, R: 300, SR: 500, SSR: 1000 };
+    var refundPer = function (e) {
+      if (typeof e.refund === 'number') return e.refund;
+      return refundFallback[e.rarity] || 0;
+    };
     var results = [];
     var gotGear = false;
 
@@ -1423,11 +1427,11 @@
 
       if (e.kind === 'icon') {
         if (p.ownedIcons.indexOf(e.id) < 0) { p.ownedIcons.push(e.id); row.isNew = true; }
-        else row.refund = refundPer;
+        else row.refund = refundPer(e);
 
       } else if (e.kind === 'title') {
         if (p.ownedTitles.indexOf(e.id) < 0) { p.ownedTitles.push(e.id); row.isNew = true; }
-        else row.refund = refundPer;
+        else row.refund = refundPer(e);
 
       } else {
         // 装備は重複しても「残り使用回数 +2回」で価値が続く

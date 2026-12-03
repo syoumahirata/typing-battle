@@ -1,5 +1,6 @@
 /* =========================================================
    gacha.js — ショップのガチャ（🎨 アイコン / 🏷️ 称号 / ⚔️ 装備）
+   ・所持済み（重複）はレア度別の固定額を還元（N:100 / R:300 / SR:500 / SSR:1,000）
    ・価格が高いアイテムほど「重み」を小さくした重み付き抽選
      （重みの合計 1000 = 100%。表示は w/10 = %）
    ・どのプールも 1,000コイン以上＝低確率で、150〜500コイン級は高確率
@@ -19,6 +20,23 @@
   };
   var TIER_ORDER = ['SSR', 'SR', 'R', 'N'];
 
+  /* ---------- 所持済み（重複）の還元コイン（レア度別の固定額） ---------- */
+  var REFUND = { N: 100, R: 300, SR: 500, SSR: 1000 };
+  var REFUND_ORDER = ['N', 'R', 'SR', 'SSR'];   // 説明文の表示順
+
+  function refundOf(rarity) { return REFUND[rarity] || 0; }
+
+  /** 「N:100 / R:300 / SR:500 / SSR:1,000」— そのガチャのプールにあるランクだけ並べる */
+  function refundText(def) {
+    var parts = [];
+    REFUND_ORDER.forEach(function (id) {
+      if (!def || !def.entries) return;
+      var has = def.entries.some(function (e) { return e.rarity === id; });
+      if (has) parts.push(id + ':' + REFUND[id].toLocaleString());
+    });
+    return parts.join(' / ');
+  }
+
   var COLOR_NAME = { green: '緑', red: '赤', gold: '金' };
 
   /* ---------- プール定義（重みは合計1000） ---------- */
@@ -31,7 +49,6 @@
       desc: 'ショップの有料アイコンから1つ。大森元貴（金）・野田洋次郎（金）12,000コインも狙えます。',
       unit: 500,        // 1回
       multi: 4500,      // 10連（1回×10 = 5,000 より 500 お得）
-      refundRate: 0.35, // 所持済み（重複）のとき 1回料金の35%を還元
       pool: [
         { id: 'ic_omori_gold',  w: 7,   rarity: 'SSR' },  // 12,000
         { id: 'ic_noda_gold',   w: 7,   rarity: 'SSR' },  // 12,000
@@ -64,7 +81,6 @@
       desc: 'ショップの称号から1つ。「好きな曲は（金）」「生粋のミセスファン（金）」10,000コインも狙えます。',
       unit: 400,
       multi: 3600,      // 10連（1回×10 = 4,000 より 400 お得）
-      refundRate: 0.35,
       pool: [
         { id: 't_mrs_gold',   w: 10, rarity: 'SSR' },  // 10,000
         { id: 't_song_gold',  w: 10, rarity: 'SSR' },  // 10,000
@@ -105,7 +121,6 @@
       desc: '有料の武器・防具・お守り10種から1つ。当たるたびに残り使用回数が +2回 されます。',
       unit: 300,
       multi: 2700,      // 10連（1回×10 = 3,000 より 300 お得）
-      refundRate: 0.35,
       pool: [
         { id: 'kb_legend', w: 20,  rarity: 'SSR' },  // 3,000
         { id: 'ar_dragon', w: 40,  rarity: 'SR'  },  // 1,500
@@ -194,6 +209,7 @@
         price: item.price || 0,
         rarity: TIERS[row.rarity] ? row.rarity : 'N',
         w: row.w,
+        refund: REFUND[row.rarity] || 0,
         limited: !!(global.Limited && global.Limited.isLimited(item))
       });
     });
@@ -203,7 +219,7 @@
     entries.forEach(function (e) { e.p = e.w / (total || 1); });
     def.entries = entries;
     def.totalWeight = total;
-    def.refund = Math.round(def.unit * def.refundRate);
+    def.refundBy = REFUND;   // 重複時の還元額（N:100 / R:300 / SR:500 / SSR:1,000）
 
     /* 提供内容の説明（ショップの品ぞろえに合わせて自動で書き換え） */
     var paid = entries.filter(function (e) { return e.price > 0; });
@@ -323,6 +339,9 @@
   global.Gacha = {
     TIERS: TIERS,
     TIER_ORDER: TIER_ORDER,
+    REFUND: REFUND,
+    refundOf: refundOf,
+    refundText: refundText,
     list: list,
     find: find,
     refresh: refresh,

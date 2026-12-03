@@ -931,6 +931,7 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
 .gr-tier{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:rgba(0,0,0,.22)}
 .gr-tier-head{display:flex;align-items:center;gap:8px;padding:7px 9px;background:rgba(255,255,255,.04)}
 .gr-tier-name{flex:1;font-size:11px;color:var(--ink-dim)}
+.gr-tier-refund{font-family:var(--mono);font-size:10px;color:var(--ink-mute);white-space:nowrap}
 .gr-tier-pct{font-family:var(--mono);font-size:12px;font-weight:800;color:var(--yellow)}
 .gr-item{display:flex;align-items:center;gap:8px;padding:5px 9px;font-size:11px;border-top:1px solid rgba(255,255,255,.05)}
 .gr-item-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-dim)}

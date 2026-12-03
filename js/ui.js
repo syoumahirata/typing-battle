@@ -662,7 +662,7 @@
           '<div class="gacha-note">' +
             (g.kind === 'gear'
               ? '当たるたびに残り使用回数 +' + Gear.USES_PER_BUY + '回'
-              : '所持済みは <b>' + g.refund.toLocaleString() + '🪙</b> 還元') +
+              : '所持済みは <b>' + Gacha.refundText(g) + '🪙</b> 還元') +
             ' ・ <button class="gacha-rate-link" data-gacha-rates="' + g.id + '">提供割合を見る</button>' +
           '</div>' +
           '<div class="gacha-btns">' +
@@ -697,7 +697,7 @@
             (coins - cost).toLocaleString() + ' 🪙' +
             (def.kind === 'gear'
               ? '（装備は当たるたびに残り使用回数 +' + Gear.USES_PER_BUY + '回）'
-              : '（所持済みは ' + def.refund.toLocaleString() + ' 🪙 還元）') + '</p>',
+              : '（所持済みは ' + Gacha.refundText(def) + ' 🪙 還元）') + '</p>',
         actions: [
           { label: '引く！', cls: 'btn-primary', onClick: function () { UI._rollGacha(def, n); } },
           { label: 'キャンセル' }
@@ -843,7 +843,7 @@
         '<span>' + def.icon + ' ' + esc(def.name) + '</span>' +
         '<span class="grh-price">1回 ' + def.unit.toLocaleString() + '🪙 ／ 10連 ' + def.multi.toLocaleString() + '🪙</span></div>' +
         '<p class="muted tiny">合計 100%。価格が高いアイテムほど当たりにくくなっています。' +
-        (def.kind === 'gear' ? '装備は当たるたびに残り使用回数 +' + Gear.USES_PER_BUY + '回。' : '所持済みは ' + def.refund.toLocaleString() + '🪙 還元。') + '</p>' +
+        (def.kind === 'gear' ? '装備は当たるたびに残り使用回数 +' + Gear.USES_PER_BUY + '回。' : '所持済み（重複）はレア度別に ' + Gacha.refundText(def) + '🪙 還元。') + '</p>' +
         '<div class="gacha-rates">';
 
       Gacha.tierRows(def).forEach(function (t) {
@@ -851,6 +851,7 @@
         html += '<div class="gr-tier">' +
           '<div class="gr-tier-head"><span class="gr-badge ' + tier.cls + '">' + tier.id + '</span>' +
             '<span class="gr-tier-name">' + tier.note + '（' + t.count + '種）</span>' +
+            '<span class="gr-tier-refund">重複 ' + Gacha.refundOf(t.rarity).toLocaleString() + '🪙</span>' +
             '<span class="gr-tier-pct">' + t.percent.toFixed(1) + '%</span></div>';
         Gacha.sortedEntries(def).filter(function (e) { return e.rarity === t.rarity; }).forEach(function (e) {
           html += '<div class="gr-item"><span class="gr-item-name">' + esc(e.name) + '</span>' +
