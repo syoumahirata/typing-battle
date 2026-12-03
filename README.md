@@ -6,7 +6,7 @@
 
 ![TYPE BATTLE](preview.png)
 
-スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png) / [ショップ](screenshots/shop.png) / [ガチャ](screenshots/gacha.png) / [ガチャ10連](screenshots/gacha-10.png) / [10連の結果](screenshots/gacha-10-result.png) / [提供割合（SSR 0.3%）](screenshots/gacha-ssr-03-v50-icon.png) / [重複還元（ランク別）](screenshots/gacha-refund-v49.png) / [提供割合の重複還元](screenshots/gacha-refund-rates-v49.png) / [公式認証・開発者バッジ](screenshots/badges.png) / [プレゼントボックス](screenshots/presents.png) / [ミッション](screenshots/missions.png) / [アイコン](screenshots/icons.png) / [対戦のアイコン](screenshots/icons-battle.png) / [装備の破損](screenshots/gear-durability.png) / [校内ランキング](screenshots/school.png) / [学校コード未登録のエラー](screenshots/school-error.png) / [称号](screenshots/titles.png) / [着せ替えテーマ](screenshots/themes.png) / [じぶんで指定](screenshots/custom-theme.png) / [野田洋次郎（金）アイコン](screenshots/noda-gold.png) / [新規登録ボーナス](screenshots/welcome-modal.png) / [新規登録ボーナスとショップ](screenshots/welcome-coins.png) / [限定称号（プレイ獲得コイン専用）](screenshots/welcome-coins-titles.png) / [アカウント削除](screenshots/account-delete.png) / [ミセス全133曲（v52）](screenshots/mrs-all-songs-v52.png) / [2回目は別の曲（v52）](screenshots/mrs-all-songs-v52-2nd.png) / [CUTIE STREET メンバー別金称号とガチャ（v54）](screenshots/cutie-titles-v54.png) / [期間限定になった金称号8種（v55）](screenshots/cutie-titles-limited-v55.png)
+スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png) / [ショップ](screenshots/shop.png) / [ガチャ](screenshots/gacha.png) / [ガチャ10連](screenshots/gacha-10.png) / [10連の結果](screenshots/gacha-10-result.png) / [提供割合（SSR 0.3%）](screenshots/gacha-ssr-03-v50-icon.png) / [重複還元（ランク別）](screenshots/gacha-refund-v49.png) / [提供割合の重複還元](screenshots/gacha-refund-rates-v49.png) / [公式認証・開発者バッジ](screenshots/badges.png) / [プレゼントボックス](screenshots/presents.png) / [ミッション](screenshots/missions.png) / [アイコン](screenshots/icons.png) / [対戦のアイコン](screenshots/icons-battle.png) / [装備の破損](screenshots/gear-durability.png) / [校内ランキング](screenshots/school.png) / [学校コード未登録のエラー](screenshots/school-error.png) / [称号](screenshots/titles.png) / [着せ替えテーマ](screenshots/themes.png) / [じぶんで指定](screenshots/custom-theme.png) / [野田洋次郎（金）アイコン](screenshots/noda-gold.png) / [新規登録ボーナス](screenshots/welcome-modal.png) / [新規登録ボーナスとショップ](screenshots/welcome-coins.png) / [限定称号（プレイ獲得コイン専用）](screenshots/welcome-coins-titles.png) / [アカウント削除](screenshots/account-delete.png) / [ミセス全133曲（v52）](screenshots/mrs-all-songs-v52.png) / [2回目は別の曲（v52）](screenshots/mrs-all-songs-v52-2nd.png) / [CUTIE STREET メンバー別金称号とガチャ（v54）](screenshots/cutie-titles-v54.png) / [期間限定になった金称号8種（v55）](screenshots/cutie-titles-limited-v55.png) / [プレゼントの受取期限と新規ユーザー設定（v56）](screenshots/present-options-v56.png) / [期限付きプレゼントの表示（v56）](screenshots/present-expiry-v56.png)
 
 ---
 
@@ -231,7 +231,7 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 - 期間中は **アイコンガチャの SSR（10種・合計3.0%）** にも入ります（どの SSR も1つあたり **0.3%**、限定でない金アイテムとまったく同じ確率）。称号も Wimper と「〇〇のファン」8種が同じ SSR 0.3% で、**期間中の称号ガチャの SSR は11種・合計3.3%** です（v=55 で「〇〇のファン」8種も期間限定に変更しました）。
 - **12/7 0:00 以降はプールから自動で外れ**、残りの重みを 1000（=100%）へ再正規化します。SSR は1つあたり 0.3% で固定しているので、期間外は **アイコン SSR 2種・合計0.6%／称号 SSR 2種（「好きな曲は（金）」「生粋のミセスファン（金）」）・合計0.6%**、足りない分は SR / R / N へ再配分されて合計100.0% のままです。`Gacha.audit()` は期間内・期間外ともエラー0件です。
 - **買ったアイテムは12/7以降もそのまま**「🎒 所持アイテム」に残り、装備・プロフィール・ランキング・対戦相手画面で表示されます（終了するのは販売だけ）。販売終了後に購入処理を直接呼んでも「期間限定の販売は終了しました」を返します。
-- 動作確認用に `?debugNow=2026-12-07T00:00:05+09:00` のように「今」を差し替えて、期間外のショップ・ガチャ表示を確認できます（`Limited.setNow()` でも可）。
+- 動作確認用に `?debugNow=2026-12-07T00:00:05+09:00` のように「今」を差し替えて、期間外のショップ・ガチャ表示を確認できます（`Limited.setNow()` でも可）。プレゼントの **受取期限** も同じ時計を使うので、期限後の自動廃棄を `?debugNow=` で確認できます。
 
 ![期間中と12/7以降のショップ（v=55）](screenshots/cutie-titles-limited-v55.png)
 
@@ -299,6 +299,13 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 - 未受取のものは **「受け取る」** または **「まとめて受け取る」** で獲得。コインは `coins`（`coinType: earned` なら `earnedCoins` にも）・アイコン・称号・装備（残り使用回数 `gearUses`）に反映されます。
 - 受取済み ID はユーザーの `claimedPresents`（`global:{id}` / `user:{id}`）に保存し、Firebase と LocalStorage の両方に同期します（受取済みは「受取済み」欄にまとめて表示）。
 - 上部の **「🎁 運営プレゼントを送る」** は **公式アカウント（`syoumahirata`）だけ** が使えます。宛先は `ALL`（全員）またはユーザー名、コイン（0〜100,000）・コイン種別・アイコン/称号/装備を1つ・タイトル・メッセージを指定して送信します。表示はすべて HTML エスケープして描画します。
+- 送信フォームでは、上の項目に加えて **受取期限** と **新規ユーザーへの配布** を選べます（2026-12-04 の v=56 で追加）。
+  - **受取期限**: 「期限なし」（従来どおり）/ 1日後 / 3日後 / 7日後 / 14日後 / 30日後 / 日数を指定（1〜365）。選ぶと「⏰ 12/7 23:59まで（あと3日）— 過ぎると自動で廃棄されます」のようにプレビューが出ます。期限は **送信日のN日後の日本時間 23:59:59** で、`expiresAt`（ミリ秒）として保存します（期限なしは `null`）。
+  - **送信後に新しく登録したユーザーにも配布する**（全員宛のときだけ）: ON（デフォルト）＝従来どおり、あとから登録した人にも届きます。OFF にすると `allowNewUsers: false` と `createdAt`（送信時刻）を保存し、**その時点ですでに登録していた人にだけ**届きます（個人宛では常にON扱い）。
+  - **受取側の動き**: `expiresAt` を過ぎた未受取のプレゼントはプレゼントボックスから自動的に消え、未受取バッジの件数にも入りません。期限後に受け取り処理が呼ばれても受け取れません（「期限が切れたプレゼントは受け取れません」）。受取可能な期限付きプレゼントにはカードに「⏰ ○/○ ○:○まで（あと○日）— 過ぎると自動で廃棄されます」と出ます。
+  - **新規ユーザー判定**: ユーザーの登録時刻（`users/{key}/createdAt`、新規登録時に `Store.signup` が保存。既存ユーザーは `0`＝十分古い扱い）とプレゼントの `createdAt` を比べ、`allowNewUsers: false` かつ 登録時刻 > 送信時刻 の人は一覧・未読バッジ・受取処理のすべてから除外します。
+  - **後方互換**: `expiresAt` / `allowNewUsers` / `createdAt` を持たない過去のプレゼント（公開記念プレゼントなど）は、従来どおり **期限なし・全員配布** として動きます。
+  - フォーム下部の **「📮 配信中の全員プレゼントを見る／消す」** に、いま配信中の全員プレゼント（報酬・期限・新規配布ON/OFF）が並び、確認のうえ削除できます（受け取り済みの人のコインやアイテムは消えません）。
 - サンプルとして **「🎉 公開記念プレゼント（+500コイン）」** を `/presents/global/` に置いてあります。
 
 ## 📋 ミッション（デイリー / マンスリー）

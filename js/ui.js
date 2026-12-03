@@ -998,6 +998,9 @@
       var rewardHtml = rewards.map(function (r) {
         return '<span class="gift-reward">' + r.icon + ' ' + esc(r.text) + '</span>';
       }).join('');
+      var expHtml = (active && g.expiresAt)
+        ? '<p class="gift-expiry">' + esc(Present.expiryText(g)) + ' — 過ぎると自動で廃棄されます</p>'
+        : '';
       return '<div class="gift-card' + (active ? '' : ' is-claimed') + '">' +
         '<div class="gift-head"><span class="gift-icon">🎁</span>' +
           '<span class="gift-title"><b>' + esc(g.title) + '</b>' +
@@ -1011,6 +1014,7 @@
         '</div>' +
         (g.message ? '<p class="gift-msg">' + esc(g.message) + '</p>' : '') +
         (rewardHtml ? '<div class="gift-rewards">' + rewardHtml + '</div>' : '') +
+        expHtml +
         '</div>';
     },
 
@@ -1021,7 +1025,8 @@
       var parts = [];
       if (r.coins) parts.push('+' + r.coins.toLocaleString() + '🪙');
       if (r.items.length) parts.push(r.items.join('、'));
-      UI.toast('プレゼントを受け取りました' + (parts.length ? '：' + parts.join(' / ') : ''));
+      UI.toast('プレゼントを受け取りました' + (parts.length ? '：' + parts.join(' / ') : '') +
+        (r.expired ? '（期限切れ ' + r.expired + '件は廃棄）' : ''));
       UI.renderHeader();
       UI.refreshBadges(true);   // 受取った直後に未受取バッジを即時更新
       Store.loadPresents().then(function (list) { UI._renderPresents(list); });
@@ -1059,7 +1064,28 @@
           '<optgroup label="🎨 アイコン">' + iconOpts + '</optgroup>' +
           '<optgroup label="🏷️ 称号">' + titleOpts + '</optgroup>' +
           '<optgroup label="⚔️ 装備">' + gearOpts + '</optgroup></select></label>' +
+        '<div class="gift-form-row">' +
+          '<label class="field"><span>受取期限（過ぎたら自動で廃棄）</span>' +
+            '<select id="gift-expiry">' +
+              '<option value="0">期限なし</option>' +
+              '<option value="1">1日後</option>' +
+              '<option value="3">3日後</option>' +
+              '<option value="7">7日後</option>' +
+              '<option value="14">14日後</option>' +
+              '<option value="30">30日後</option>' +
+              '<option value="custom">日数を指定</option>' +
+            '</select></label>' +
+          '<label class="field" id="gift-expiry-days-wrap" hidden><span>日数（1〜365）</span>' +
+            '<input id="gift-expiry-days" type="number" min="1" max="365" value="3"></label>' +
+        '</div>' +
+        '<p class="gift-expiry-preview" id="gift-expiry-preview"></p>' +
+        '<label class="gift-check" id="gift-newusers-wrap">' +
+          '<input type="checkbox" id="gift-newusers" checked>' +
+          '<span><b>送信後に新しく登録したユーザーにも配布する</b>' +
+          '<small>OFFにすると、いま登録している人にだけ届きます（全員宛のときだけ使えます）</small></span></label>' +
         '<p class="muted tiny" id="gift-form-msg"></p>' +
+        '<details class="gift-global"><summary>📮 配信中の全員プレゼントを見る／消す</summary>' +
+          '<div id="gift-global-body"><p class="muted tiny">読み込み中…</p></div></details>' +
         '</div>';
 
       UI.modal({
@@ -1068,6 +1094,102 @@
         actions: [
           { label: '送信する', cls: 'btn-primary', onClick: function () { UI._sendPresent(); } },
           { label: 'キャンセル', cls: 'btn-ghost', onClick: function () { UI.openPresents(); } }
+        ]
+      });
+
+      // 受取期限の選択・プレビューと、新規ユーザー配布のON/OFF
+      var expSel = $('gift-expiry');
+      var expDays = $('gift-expiry-days');
+      function chosenDays() {
+        if (!expSel) return 0;
+        if (expSel.value === 'custom') return Math.round(Number(expDays && expDays.value) || 0);
+        return Math.round(Number(expSel.value) || 0);
+      }
+      function refreshExpiry() {
+        var wrap = $('gift-expiry-days-wrap');
+        if (wrap) wrap.hidden = !(expSel && expSel.value === 'custom');
+        var pv = $('gift-expiry-preview');
+        if (!pv) return;
+        var d = chosenDays();
+        if (!d) {
+          pv.classList.remove('is-warn');
+          pv.textContent = '期限なし：いつでも受け取れます';
+          return;
+        }
+        if (d < 1 || d > 365) {
+          pv.classList.add('is-warn');
+          pv.textContent = '日数は1〜365の範囲で入れてください';
+          return;
+        }
+        pv.classList.remove('is-warn');
+        pv.textContent = Present.expiryText({ expiresAt: Present.endOfDayAfter(d) }) +
+          ' — 過ぎると自動で廃棄されます';
+      }
+      function refreshNewUsers() {
+        var isAll = String($('gift-to') ? $('gift-to').value.trim() : '').toUpperCase() === 'ALL';
+        var wrap = $('gift-newusers-wrap');
+        var cb = $('gift-newusers');
+        if (wrap) wrap.classList.toggle('is-off', !isAll);
+        if (cb) cb.disabled = !isAll;
+      }
+      if (expSel) expSel.addEventListener('change', refreshExpiry);
+      if (expDays) expDays.addEventListener('input', refreshExpiry);
+      if ($('gift-to')) $('gift-to').addEventListener('input', refreshNewUsers);
+      refreshExpiry();
+      refreshNewUsers();
+      UI._renderGlobalPresents();
+    },
+
+    /** 配信中の全員プレゼント一覧（期限・新規配布の状態・削除） */
+    _renderGlobalPresents: function () {
+      var box = $('gift-global-body');
+      if (!box) return;
+      Store.loadGlobalPresents().then(function (list) {
+        var el = $('gift-global-body');
+        if (!el) return;
+        if (!list.length) {
+          el.innerHTML = '<p class="muted tiny">配信中の全員プレゼントはありません。</p>';
+          return;
+        }
+        var now = Present.now();
+        var html = '';
+        list.forEach(function (g) {
+          var rewards = Present.rewards(g).map(function (r) { return r.text; }).join(' / ') || 'メッセージのみ';
+          var exp = g.expiresAt
+            ? ('⏰ ' + Present.jstText(g.expiresAt) + 'まで' + (Present.isExpired(g, now) ? '（期限切れ）' : ''))
+            : '期限なし';
+          var newu = g.allowNewUsers === false ? '新規配布OFF' : '新規配布ON';
+          html += '<div class="gift-global-row">' +
+            '<div class="gift-global-main"><b>' + esc(g.title) + '</b>' +
+              '<small>' + esc(rewards) + '</small>' +
+              '<small class="gift-global-state">' + esc(exp + ' · ' + newu) + '</small></div>' +
+            '<button class="btn btn-sm btn-ghost btn-danger-ghost" data-del-global="' + esc(g.id) + '">削除</button>' +
+          '</div>';
+        });
+        el.innerHTML = html;
+        Array.prototype.forEach.call(el.querySelectorAll('[data-del-global]'), function (b) {
+          b.addEventListener('click', function () {
+            UI._confirmDeleteGlobal(b.getAttribute('data-del-global'));
+          });
+        });
+      });
+    },
+
+    _confirmDeleteGlobal: function (id) {
+      UI.modal({
+        title: 'この全員プレゼントを消しますか？',
+        html: '<p class="muted small">まだ受け取っていない人のプレゼントボックスからも消えます（受け取り済みの人のコインやアイテムは消えません）。元に戻せません。</p>',
+        actions: [
+          { label: '消す', cls: 'btn-danger', onClick: function () {
+            Store.deleteGlobalPresent(id).then(function () {
+              UI.toast('プレゼントを削除しました');
+              UI.openPresentForm();
+            }).catch(function (e) {
+              UI.toast(e && e.message ? e.message : '削除できませんでした');
+              UI.openPresentForm();
+            });
+          } },
+          { label: 'やめる', cls: 'btn-ghost', onClick: function () { UI.openPresentForm(); } }
         ]
       });
     },
@@ -1080,12 +1202,26 @@
       var coinType = $('gift-coin-type') ? $('gift-coin-type').value : 'coins';
       var item = $('gift-item') ? $('gift-item').value : '';
       var msgEl = $('gift-form-msg');
+      var isAll = String(to || 'ALL').toUpperCase() === 'ALL';
 
       if (!title) { if (msgEl) msgEl.textContent = 'タイトルを入れてください'; return; }
 
+      // 受取期限（N日後の 23:59:59 JST。0＝期限なし）
+      var expSel = $('gift-expiry') ? $('gift-expiry').value : '0';
+      var days = expSel === 'custom'
+        ? Math.round(Number($('gift-expiry-days') ? $('gift-expiry-days').value : 0) || 0)
+        : Math.round(Number(expSel) || 0);
+      if (expSel === 'custom' && (days < 1 || days > 365)) {
+        if (msgEl) msgEl.textContent = '日数は1〜365の範囲で入れてください';
+        return;
+      }
+      var expiresAt = days > 0 ? Present.endOfDayAfter(days) : null;
+      var allowNewUsers = isAll ? !!($('gift-newusers') && $('gift-newusers').checked) : true;
+
       var draft = {
         title: title, message: msg, coins: Number(coins) || 0, coinType: coinType,
-        iconId: '', titleId: '', gearId: '', gearUses: Gear.USES_PER_BUY
+        iconId: '', titleId: '', gearId: '', gearUses: Gear.USES_PER_BUY,
+        expiresAt: expiresAt, allowNewUsers: allowNewUsers, createdAt: Present.now()
       };
       if (item.indexOf('icon:') === 0) draft.iconId = item.slice(5);
       else if (item.indexOf('title:') === 0) draft.titleId = item.slice(6);
@@ -1094,7 +1230,10 @@
       if (msgEl) msgEl.textContent = '送信中…';
       Store.sendPresent(to, draft).then(function (r) {
         Sfx.play('win');
-        UI.toast('プレゼントを送りました（' + (String(to).toUpperCase() === 'ALL' ? '全員' : '@' + to) + '）');
+        var parts = [isAll ? '全員' : '@' + to];
+        if (expiresAt) parts.push(Present.jstText(expiresAt) + 'まで');
+        if (isAll && !allowNewUsers) parts.push('新規ユーザーは対象外');
+        UI.toast('プレゼントを送りました（' + parts.join('・') + '）');
         UI.openPresents();
       }).catch(function (e) {
         if (msgEl) msgEl.textContent = e && e.message ? e.message : '送信できませんでした';

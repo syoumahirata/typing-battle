@@ -987,6 +987,12 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
 .gift-title small{font-size:10px;color:var(--ink-mute);font-family:var(--mono)}
 .gift-done{font-size:10px;font-weight:800;color:var(--green);border:1px solid rgba(var(--green-rgb),.45);border-radius:999px;padding:3px 8px}
 .gift-msg{margin:8px 0 0;font-size:12px;color:var(--ink-dim);line-height:1.7;white-space:pre-wrap;word-break:break-word}
+/* 受取期限（プレゼントボックス） */
+.gift-expiry{
+  margin:8px 0 0;font-size:11px;font-weight:800;line-height:1.5;color:#ffd166;
+  background:rgba(var(--yellow-rgb),.1);border:1px solid rgba(var(--yellow-rgb),.3);
+  border-radius:10px;padding:6px 9px;
+}
 .gift-rewards{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .gift-reward{
   font-size:11px;font-weight:700;color:#ffe6a8;background:rgba(var(--yellow-rgb),.12);
@@ -1017,6 +1023,25 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
   border-color:var(--violet);box-shadow:0 0 0 3px rgba(var(--violet-rgb),.18);
 }
 @media (max-width:520px){ .gift-form-row{grid-template-columns:1fr} }
+/* 受取期限のプレビュー・新規ユーザー配布のチェック */
+.gift-expiry-preview{margin:0;font-size:11px;line-height:1.6;color:var(--ink-mute)}
+.gift-expiry-preview.is-warn{color:var(--red)}
+.gift-check{
+  display:flex;align-items:flex-start;gap:9px;padding:10px 11px;border-radius:12px;
+  border:1px solid var(--line);background:rgba(0,0,0,.28);cursor:pointer;
+}
+.gift-check input{flex:0 0 auto;width:16px;height:16px;margin-top:2px;accent-color:var(--pink)}
+.gift-check span{display:flex;flex-direction:column;gap:3px;font-size:12px;font-weight:700;line-height:1.5}
+.gift-check small{font-size:10px;font-weight:500;color:var(--ink-mute)}
+.gift-check.is-off{opacity:.5}
+/* 配信中の全員プレゼント一覧（運営） */
+.gift-global{margin-top:4px;padding-top:10px;border-top:1px dashed var(--line)}
+.gift-global summary{cursor:pointer;font-size:11.5px;color:var(--ink-mute)}
+.gift-global-row{display:flex;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.gift-global-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.gift-global-main b{font-size:12px}
+.gift-global-main small{font-size:10px;color:var(--ink-mute);font-family:var(--mono);white-space:normal}
+.gift-global-state{color:var(--pink) !important}
 
 /* ミッション */
 .mission-tabs{display:flex;gap:6px;padding:4px;border-radius:14px;background:rgba(0,0,0,.3);border:1px solid var(--line);margin-bottom:10px}

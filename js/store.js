@@ -262,6 +262,7 @@
         titleUpdatedAt: 0,
         claimedPresents: [],
         hiddenPresents: [],
+        createdAt: 0,          // 登録日時（プレゼントの新規ユーザー判定に使う。旧データは 0）
         strippedAt: 0,
         verifiedBadge: '',
         badgeUpdatedAt: 0,
@@ -422,6 +423,7 @@
       missions: p.missions || freshMissionData(),
       claimedPresents: p.claimedPresents || [],
       hiddenPresents: p.hiddenPresents || [],
+      createdAt: Math.round(Number(p.createdAt) || 0),
       strippedAt: p.strippedAt || 0,
       verifiedBadge: p.verifiedBadge || '',
       badgeUpdatedAt: p.badgeUpdatedAt || 0,
@@ -527,6 +529,8 @@
     if (!Title.find(data.profile.equippedTitle)) data.profile.equippedTitle = '';
     if (typeof data.profile.favoriteSong !== 'string') data.profile.favoriteSong = '';
     if (typeof data.profile.titleUpdatedAt !== 'number') data.profile.titleUpdatedAt = 0;
+    // 旧データ移行（登録日時：無い場合は 0＝十分古いユーザーとして扱う）
+    if (typeof data.profile.createdAt !== 'number') data.profile.createdAt = 0;
     if (!Array.isArray(data.profile.claimedPresents)) data.profile.claimedPresents = [];
     if (!Array.isArray(data.profile.hiddenPresents)) data.profile.hiddenPresents = [];
     // 旧データ移行（着せ替えテーマ）
@@ -803,6 +807,13 @@
     if (!c) return false;
     var changed = false;
     var p = data.profile;
+
+    // 登録日時（新規登録時に入る。無ければ今まで通りの既存ユーザー扱い）
+    var cloudCreatedAt = Math.round(Number(c.createdAt) || 0);
+    if (cloudCreatedAt > 0 && (!(Number(p.createdAt) > 0) || cloudCreatedAt < p.createdAt)) {
+      p.createdAt = cloudCreatedAt;
+      changed = true;
+    }
 
     // 公式認証バッジ（運営が付与・変更したら取り込む）
     if (typeof c.badgeUpdatedAt === 'number' && c.badgeUpdatedAt > (p.badgeUpdatedAt || 0)) {
@@ -1098,9 +1109,11 @@
 
     return hashPassword(password, salt, algo, iter).then(function (hash) {
       var id = randomId(8);
-      var rec = { u: normUser(username), nick: nick, salt: salt, hash: hash, algo: algo, iter: iter, created: Date.now(), id: id };
+      var created = Date.now();
+      var rec = { u: normUser(username), nick: nick, salt: salt, hash: hash, algo: algo, iter: iter, created: created, id: id };
       var fresh = defaults(nick || normUser(username));
       fresh.profile.id = id;
+      fresh.profile.createdAt = created;
       if (isFounder(normUser(username))) {
         fresh.profile.founder = true;
         fresh.profile.xp = founderXp();
@@ -1127,6 +1140,7 @@
           id: id,
           nickname: fresh.profile.name,
           passwordHash: hashString(rec),
+          createdAt: created,
           xp: fresh.profile.xp,
           level: levelInfo(fresh.profile.xp).level,
           isDev: isFounder(normUser(username)),
@@ -1185,6 +1199,11 @@
 
     var local = readJSON(userKey(key)) || defaults(crec.nickname || rec.u);
     local.profile.id = rec.id;
+    // 登録日時（プレゼントの新規ユーザー判定用）。小さい方（本当の登録時刻）を残す
+    var cloudCreatedAt = Math.round(Number(crec.createdAt) || 0);
+    if (cloudCreatedAt > 0 && (!(Number(local.profile.createdAt) > 0) || cloudCreatedAt < local.profile.createdAt)) {
+      local.profile.createdAt = cloudCreatedAt;
+    }
     local.profile.name = String(crec.nickname || local.profile.name || rec.u).slice(0, 12);
     local.profile.xp = Math.max(local.profile.xp || 0, Math.round(crec.xp || 0));
     local.profile.wins = Math.max(local.profile.wins || 0, crec.wins || 0);
@@ -1607,16 +1626,20 @@
     ]).then(function (res) {
       var claimed = Array.isArray(data.profile.claimedPresents) ? data.profile.claimedPresents : [];
       var hidden = Array.isArray(data.profile.hiddenPresents) ? data.profile.hiddenPresents : [];
+      var meCreatedAt = Math.round(Number(data.profile.createdAt) || 0);
+      var now = Present.now();
       var out = [];
       function add(map, scope) {
         if (!map || typeof map !== 'object') return;
         Object.keys(map).forEach(function (id) {
           var g = Present.clean(map[id], '');
           if (Present.isEmpty(g) && !g.message) return;   // 中身のないものは無視
+          if (Present.blockedForNewUser(g, meCreatedAt)) return;   // 新規ユーザーには配らない
           g.id = id;
           g.cid = scope + ':' + id;
           g.scope = scope;
           g.claimed = claimed.indexOf(g.cid) >= 0;
+          if (!g.claimed && Present.isExpired(g, now)) return;      // 期限切れは自動廃棄
           g.hidden = g.claimed && hidden.indexOf(g.cid) >= 0;
           out.push(g);
         });
@@ -1633,8 +1656,20 @@
   function claimPresents(cids) {
     if (!data || !data.profile) return { ok: false, error: 'ログインしてください' };
     var all = data._presents || [];
-    var targets = all.filter(function (g) { return cids.indexOf(g.cid) >= 0 && !g.claimed; });
-    if (!targets.length) return { ok: false, error: '受け取れるプレゼントがありません' };
+    var now = Present.now();
+    var meCreatedAt = Math.round(Number(data.profile.createdAt) || 0);
+    var picked = all.filter(function (g) { return cids.indexOf(g.cid) >= 0 && !g.claimed; });
+    // 期限切れ・新規ユーザー除外は、万一押されても受け取れない
+    var expired = picked.filter(function (g) { return Present.isExpired(g, now); });
+    var targets = picked.filter(function (g) {
+      return !Present.isExpired(g, now) && !Present.blockedForNewUser(g, meCreatedAt);
+    });
+    if (!targets.length) {
+      return {
+        ok: false,
+        error: expired.length ? '期限が切れたプレゼントは受け取れません（自動廃棄されました）' : '受け取れるプレゼントがありません'
+      };
+    }
 
     var p = data.profile;
     if (!Array.isArray(p.claimedPresents)) p.claimedPresents = [];
@@ -1680,7 +1715,7 @@
 
     if (gotGear) p.gearUsesAt = Date.now();
     save(); pushCloud(800);
-    return { ok: true, count: targets.length, coins: coinsGained, items: items, balance: p.coins };
+    return { ok: true, count: targets.length, coins: coinsGained, items: items, balance: p.coins, expired: expired.length };
   }
 
   /* ---------- 受取履歴の非表示（削除しても二重受取はできない） ---------- */
@@ -1728,12 +1763,18 @@
   function sendPresent(target, draft) {
     if (!data || !data.profile) return Promise.reject(new Error('ログインしてください'));
     if (!isFounder(accountName())) return Promise.reject(new Error('プレゼントを送れるのは運営アカウントだけです'));
+    var all = String(target || '').toUpperCase() === 'ALL';
     var g = Present.clean(draft, accountName());
     if (Present.isEmpty(g)) return Promise.reject(new Error('コインかアイテムを1つ以上選んでください'));
 
+    var now = Present.now();
+    g.createdAt = g.createdAt || now;   // 新規ユーザー判定の基準時刻
+    if (g.expiresAt && g.expiresAt <= now) return Promise.reject(new Error('受取期限が過去の日時になっています'));
+    if (!all) g.allowNewUsers = true;   // 個人宛はその人に必ず届く
+
     var id = Present.randomId();
     var path;
-    if (String(target || '').toUpperCase() === 'ALL') {
+    if (all) {
       path = 'presents/global/' + id;
     } else {
       var u = normUser(target);
@@ -1742,6 +1783,35 @@
     }
     return cloudWrite(path, g, 'PUT').then(function () {
       return { ok: true, id: id, path: path, gift: g };
+    });
+  }
+
+  /** 配信中の全員プレゼント（運営の確認・削除用） */
+  function loadGlobalPresents() {
+    return cloudGet('presents/global').then(function (map) {
+      var out = [];
+      if (!map || typeof map !== 'object') return out;
+      Object.keys(map).forEach(function (id) {
+        var g = Present.clean(map[id], '');
+        if (Present.isEmpty(g) && !g.message) return;
+        g.id = id;
+        g.cid = 'global:' + id;
+        g.scope = 'global';
+        out.push(g);
+      });
+      out.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+      return out;
+    }).catch(function () { return []; });
+  }
+
+  /** 全員プレゼントを削除（運営のみ） */
+  function deleteGlobalPresent(id) {
+    if (!data || !data.profile) return Promise.reject(new Error('ログインしてください'));
+    if (!isFounder(accountName())) return Promise.reject(new Error('プレゼントを消せるのは運営アカウントだけです'));
+    var gid = String(id || '').trim();
+    if (!gid) return Promise.reject(new Error('プレゼントIDがありません'));
+    return cloudWrite('presents/global/' + encodeURIComponent(gid), null, 'DELETE').then(function () {
+      return { ok: true, id: gid };
     });
   }
 
@@ -2287,6 +2357,8 @@
     hideAllPresents: hideAllPresents,
     hiddenPresentCount: hiddenPresentCount,
     sendPresent: sendPresent,
+    loadGlobalPresents: loadGlobalPresents,
+    deleteGlobalPresent: deleteGlobalPresent,
 
     /* 公式認証バッジ */
     badgeOf: badgeOf,

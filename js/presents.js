@@ -3,6 +3,7 @@
    ・Firebase: /presents/global/{giftId} と /presents/users/{username}/{giftId}
    ・報酬は coins / earned（プレイ獲得コイン）/ iconId / titleId / gearId
    ・受け取り処理は store.js の claimPresents() がまとめて行う
+   ・受取期限（expiresAt）と「新規ユーザーにも配るか」（allowNewUsers）の判定もここ
    ========================================================= */
 (function (global) {
   'use strict';
@@ -11,6 +12,70 @@
   var MAX_TITLE = 30;
   var MAX_MESSAGE = 200;
   var ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  var DAY = 86400000;
+  var JST = 9 * 3600000;   // 日本時間（UTC+9）
+
+  /** いまの時刻（検証用 ?debugNow= があればその時刻） */
+  function now() {
+    if (global.Limited && typeof Limited.now === 'function') return Limited.now();
+    return Date.now();
+  }
+
+  /** 日本時間の「M/D HH:MM」 */
+  function jstText(ms) {
+    var d = new Date(Math.round(Number(ms)) + JST);
+    var mm = d.getUTCMonth() + 1, dd = d.getUTCDate();
+    var hh = d.getUTCHours(), mi = d.getUTCMinutes();
+    return mm + '/' + dd + ' ' + (hh < 10 ? '0' : '') + hh + ':' + (mi < 10 ? '0' : '') + mi;
+  }
+
+  /** 「N日後」の日本時間 23:59:59.999（テストの ?debugNow も基準に使う） */
+  function endOfDayAfter(days, base) {
+    var n = Math.max(1, Math.min(365, Math.round(Number(days) || 0)));
+    var d = new Date((base == null ? now() : base) + JST);
+    return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate() + n, 23, 59, 59, 999) - JST;
+  }
+
+  /** 残りの日数（日本時間の日付の差。今日中なら 0） */
+  function daysLeft(expiresAt, t) {
+    var a = new Date((t == null ? now() : t) + JST);
+    var b = new Date(Math.round(Number(expiresAt)) + JST);
+    var da = Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate());
+    var db = Date.UTC(b.getUTCFullYear(), b.getUTCMonth(), b.getUTCDate());
+    return Math.round((db - da) / DAY);
+  }
+
+  /** 「⏰ 12/6 23:59まで（あと3日）」 */
+  function expiryText(g, t) {
+    if (!g || !g.expiresAt) return '';
+    var cur = (t == null ? now() : t);
+    var left = '⏰ ' + jstText(g.expiresAt) + 'まで（';
+    if (cur > g.expiresAt) return left + '期限切れ）';
+    var d = daysLeft(g.expiresAt, cur);
+    if (d <= 0) return left + '今日中）';
+    return left + 'あと' + d + '日）';
+  }
+
+  /** 受取期限を過ぎたか（expiresAt が無ければ期限なし） */
+  function isExpired(g, t) {
+    if (!g || !g.expiresAt) return false;
+    return (t == null ? now() : t) > g.expiresAt;
+  }
+
+  /**
+   * 新規ユーザーに配らないプレゼントか。
+   * ・allowNewUsers === false のときだけ対象
+   * ・登録日が分からない既存ユーザー（createdAt なし＝0）には今まで通り届ける
+   * ・送信日が分からない旧データ（createdAt なし）も今まで通り全員に届ける
+   */
+  function blockedForNewUser(g, userCreatedAt) {
+    if (!g || g.allowNewUsers !== false) return false;
+    var uc = Math.round(Number(userCreatedAt) || 0);
+    if (!(uc > 0)) return false;
+    var gc = Math.round(Number(g.createdAt) || 0);
+    if (!(gc > 0)) return false;
+    return uc > gc;
+  }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -27,6 +92,8 @@
   /** 保存・表示できる形に整える（送信側・受信側の両方で使う） */
   function clean(gift, fromName) {
     var g = gift || {};
+    var at = Number(g.at) || 0;
+    var exp = Math.round(Number(g.expiresAt) || 0);
     var out = {
       title: String(g.title || 'プレゼント').slice(0, MAX_TITLE),
       message: String(g.message || '').slice(0, MAX_MESSAGE),
@@ -37,7 +104,13 @@
       gearId: '',
       gearUses: 0,
       from: String(g.from || fromName || '').slice(0, 16),
-      at: Number(g.at) || Date.now()
+      at: at || now(),
+      /* 送信時刻（新規ユーザー判定に使う。旧データは at で代用） */
+      createdAt: Math.round(Number(g.createdAt) || at || 0),
+      /* 受取期限（ミリ秒）。期限なしは null */
+      expiresAt: exp > 0 ? exp : null,
+      /* 送信後に登録した人にも配るか（旧データは配る） */
+      allowNewUsers: g.allowNewUsers !== false
     };
     var gear = g.gearId ? Gear.findAny(g.gearId) : null;
     if (gear && gear.item.price > 0) {
@@ -92,6 +165,13 @@
     MAX_COINS: MAX_COINS,
     MAX_TITLE: MAX_TITLE,
     MAX_MESSAGE: MAX_MESSAGE,
+    now: now,
+    jstText: jstText,
+    endOfDayAfter: endOfDayAfter,
+    daysLeft: daysLeft,
+    expiryText: expiryText,
+    isExpired: isExpired,
+    blockedForNewUser: blockedForNewUser,
     clean: clean,
     isEmpty: isEmpty,
     rewards: rewards,
