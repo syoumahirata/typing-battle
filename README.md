@@ -6,7 +6,7 @@
 
 ![TYPE BATTLE](preview.png)
 
-スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png) / [ショップ](screenshots/shop.png) / [ガチャ](screenshots/gacha.png) / [公式認証・開発者バッジ](screenshots/badges.png) / [プレゼントボックス](screenshots/presents.png) / [ミッション](screenshots/missions.png) / [アイコン](screenshots/icons.png) / [対戦のアイコン](screenshots/icons-battle.png) / [装備の破損](screenshots/gear-durability.png) / [校内ランキング](screenshots/school.png) / [学校コード未登録のエラー](screenshots/school-error.png) / [称号](screenshots/titles.png) / [着せ替えテーマ](screenshots/themes.png) / [じぶんで指定](screenshots/custom-theme.png) / [新規登録ボーナス](screenshots/welcome-modal.png) / [新規登録ボーナスとショップ](screenshots/welcome-coins.png) / [限定称号（プレイ獲得コイン専用）](screenshots/welcome-coins-titles.png) / [アカウント削除](screenshots/account-delete.png)
+スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png) / [ショップ](screenshots/shop.png) / [ガチャ](screenshots/gacha.png) / [公式認証・開発者バッジ](screenshots/badges.png) / [プレゼントボックス](screenshots/presents.png) / [ミッション](screenshots/missions.png) / [アイコン](screenshots/icons.png) / [対戦のアイコン](screenshots/icons-battle.png) / [装備の破損](screenshots/gear-durability.png) / [校内ランキング](screenshots/school.png) / [学校コード未登録のエラー](screenshots/school-error.png) / [称号](screenshots/titles.png) / [着せ替えテーマ](screenshots/themes.png) / [じぶんで指定](screenshots/custom-theme.png) / [野田洋次郎（金）アイコン](screenshots/noda-gold.png) / [新規登録ボーナス](screenshots/welcome-modal.png) / [新規登録ボーナスとショップ](screenshots/welcome-coins.png) / [限定称号（プレイ獲得コイン専用）](screenshots/welcome-coins-titles.png) / [アカウント削除](screenshots/account-delete.png)
 
 ---
 
@@ -267,6 +267,8 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 | クラウン | 宝石付きの王冠 | 500 |
 | 音符 | 五線譜と音符 | 200 |
 | スター | きらめく星 | 300 |
+
+![野田洋次郎（金）](screenshots/noda-gold.png)
 
 - 無印の「大森元貴」（10,000）は**販売終了**（ショップ・ガチャ・プレゼントの選択肢から削除）。すでに所持・装備していたアカウントは `ic_omori_green`（緑背景）へ自動で引き継ぎ、ガチャの提供割合も再正規化して合計100%を保ちます。
 - 画像は**すべてコード内のオリジナルSVG**（インライン描画）。外部画像URL・実写写真は使っていないので、リンク切れや肖像権の心配がありません。
