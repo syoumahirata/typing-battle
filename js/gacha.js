@@ -28,22 +28,23 @@
       kind: 'icon',
       name: 'アイコンガチャ',
       icon: '🎨',
-      desc: 'ショップの有料アイコン10種から1つ。大森元貴（金）12,000コインも狙えます。',
+      desc: 'ショップの有料アイコン11種から1つ。大森元貴（金）・野田洋次郎（金）12,000コインも狙えます。',
       unit: 500,        // 1回
       multi: 2250,      // 5連（1回×5 = 2,500 より 250 お得）
       refundRate: 0.35, // 所持済み（重複）のとき 1回料金の35%を還元
       pool: [
-        { id: 'ic_omori_gold',  w: 8,   rarity: 'SSR' },  // 12,000
+        { id: 'ic_omori_gold',  w: 7,   rarity: 'SSR' },  // 12,000
+        { id: 'ic_noda_gold',   w: 7,   rarity: 'SSR' },  // 12,000
         /* 無印の大森元貴（10,000）は廃止 → プールから外し、割合は全体で再正規化 */
-        { id: 'ic_fujisawa',    w: 20,  rarity: 'SR'  },  //  7,500
-        { id: 'ic_wakai',       w: 20,  rarity: 'SR'  },  //  7,500
-        { id: 'ic_omori_red',   w: 25,  rarity: 'SR'  },  //  6,000
-        { id: 'ic_omori_green', w: 40,  rarity: 'SR'  },  //  4,000
-        { id: 'ic_crown',       w: 81,  rarity: 'R'   },  //    500
-        { id: 'ic_neko',        w: 101, rarity: 'R'   },  //    350
-        { id: 'ic_star',        w: 142, rarity: 'R'   },  //    300
-        { id: 'ic_note',        w: 202, rarity: 'N'   },  //    200
-        { id: 'ic_flame',       w: 361, rarity: 'N'   }   //    150
+        { id: 'ic_fujisawa',    w: 18,  rarity: 'SR'  },  //  7,500
+        { id: 'ic_wakai',       w: 18,  rarity: 'SR'  },  //  7,500
+        { id: 'ic_omori_red',   w: 23,  rarity: 'SR'  },  //  6,000
+        { id: 'ic_omori_green', w: 36,  rarity: 'SR'  },  //  4,000
+        { id: 'ic_crown',       w: 74,  rarity: 'R'   },  //    500
+        { id: 'ic_neko',        w: 92,  rarity: 'R'   },  //    350
+        { id: 'ic_star',        w: 129, rarity: 'R'   },  //    300
+        { id: 'ic_note',        w: 184, rarity: 'N'   },  //    200
+        { id: 'ic_flame',       w: 412, rarity: 'N'   }   //    150
       ]
     },
     {

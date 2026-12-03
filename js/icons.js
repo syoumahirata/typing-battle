@@ -79,6 +79,73 @@
       '<circle cx="11.6" cy="29.4" r="2.4" fill="#ffffff" opacity=".5"/>';
   }
 
+  /* 野田洋次郎アイコン（金背景／黒ハット・長い黒髪・マイク・ギター） */
+  function nodaSVG(u) {
+    return backdrop(u, '#3a2604', '#ffd166') +
+      '<defs>' +
+        '<linearGradient id="' + u + 'ht" x1="0" y1="0" x2="0" y2="1">' +
+          '<stop offset="0" stop-color="#4a4e57"/><stop offset="1" stop-color="#0f1115"/></linearGradient>' +
+        '<linearGradient id="' + u + 'mc" x1="0" y1="0" x2="1" y2="0">' +
+          '<stop offset="0" stop-color="#f9fbfd"/><stop offset=".55" stop-color="#c8d2de"/><stop offset="1" stop-color="#8b97a8"/></linearGradient>' +
+        '<linearGradient id="' + u + 'gt" x1="0" y1="0" x2="1" y2="1">' +
+          '<stop offset="0" stop-color="#d3a468"/><stop offset=".55" stop-color="#a4722f"/><stop offset="1" stop-color="#6b4318"/></linearGradient>' +
+      '</defs>' +
+      /* 首（ジャケットの後ろ） */
+      '<rect x="28.4" y="39.6" width="7.2" height="9" rx="2.4" fill="#e8bd9e"/>' +
+      /* 肩・黒のジャケット */
+      '<path d="M12.4 64c0-11.6 8.8-19.8 19.6-19.8S51.6 52.4 51.6 64z" fill="#14161c"/>' +
+      '<path d="M26.2 45.4 32 51l5.8-5.6" fill="none" stroke="#ffd166" stroke-width="1.1" opacity=".6" stroke-linejoin="round"/>' +
+      /* 立てかけたアコースティックギター（左下） */
+      '<g>' +
+        '<ellipse cx="2.6" cy="60.2" rx="14" ry="12.6" fill="url(#' + u + 'gt)"/>' +
+        '<ellipse cx="2.6" cy="60.2" rx="14" ry="12.6" fill="none" stroke="#f3d69c" stroke-width=".8" opacity=".55"/>' +
+        '<ellipse cx="2.6" cy="60.2" rx="10.4" ry="9.2" fill="none" stroke="#f7e2b8" stroke-width=".7" opacity=".45"/>' +
+        '<circle cx="6.4" cy="55.4" r="3.2" fill="#241708"/>' +
+        '<circle cx="6.4" cy="55.4" r="3.2" fill="none" stroke="#e2b45a" stroke-width=".8" opacity=".8"/>' +
+        '<rect x="-.4" y="60.8" width="10.4" height="1.7" rx=".85" fill="#33200f"/>' +
+        '<rect x="4" y="29.4" width="4.1" height="21.6" rx="1.4" fill="#3a2817"/>' +
+        '<path d="M4 34h4.1M4 37.4h4.1M4 40.8h4.1M4 44.2h4.1" stroke="#e8cf9b" stroke-width=".5" opacity=".7"/>' +
+        '<path d="M5.2 29.4v21.2M6.9 29.4v21.2" stroke="#fff4d8" stroke-width=".35" opacity=".6"/>' +
+        '<path d="M3.4 29.4h5.3l1.6-7H1.8z" fill="#241a10"/>' +
+        '<circle cx="1.9" cy="24.4" r=".9" fill="#c9ad72"/><circle cx="10.2" cy="24.4" r=".9" fill="#c9ad72"/>' +
+      '</g>' +
+      /* 頭・耳 */
+      '<circle cx="32" cy="29.4" r="11.7" fill="#f7d3b5"/>' +
+      '<circle cx="20.4" cy="31.2" r="2.2" fill="#e8bd9e"/><circle cx="43.6" cy="31.2" r="2.2" fill="#e8bd9e"/>' +
+      /* 長い黒髪（肩まで） */
+      '<path d="M19.2 29.2c0-8.9 5.6-14.8 12.8-14.8s12.8 5.9 12.8 14.8c0 2.6-.3 4.9-.9 6.9l-3.5-.8.5-6.7c-2.6 1.9-5.7 2.7-8.9 2.7s-6.3-.8-8.9-2.7l.5 6.7-3.5.8c-.6-2-.9-4.3-.9-6.9z" fill="#15161c"/>' +
+      '<path d="M19.4 26.4v14.4c0 2.7 2.9 3.9 4 2.4V30.2z" fill="#15161c"/>' +
+      '<path d="M44.6 26.4v14.4c0 2.7-2.9 3.9-4 2.4V30.2z" fill="#15161c"/>' +
+      /* 前髪（ジグザグの流し前髪） */
+      '<path d="M21 25.8c.6-4.8 4.8-8 11-8s10.4 3.2 11 8l-3.3 3.3-1.7-2.5-2.7 2.9-2.2-2.7-2.5 2.7-2.3-2.7-2.5 2.5-1.8-2.3z" fill="#15161c"/>' +
+      /* 顔 */
+      '<circle cx="27.1" cy="31.5" r="1.7" fill="#20202a"/><circle cx="36.9" cy="31.5" r="1.7" fill="#20202a"/>' +
+      '<path d="M24.8 29.2q2-1 4 0M39.2 29.2q-2-1-4 0" stroke="#15161c" stroke-width=".9" fill="none" stroke-linecap="round" opacity=".8"/>' +
+      '<path d="M31.8 32.6v2.2" stroke="#dcae90" stroke-width="1" stroke-linecap="round"/>' +
+      '<ellipse cx="32" cy="37.8" rx="2.1" ry="1.4" fill="#8f4a44"/>' +
+      '<path d="M29.4 40.6q2.6 1.4 5.2 0" stroke="#e4b79a" stroke-width="1" fill="none" stroke-linecap="round" opacity=".9"/>' +
+      /* 黒ハット（つば＋クラウン＋金の帯） */
+      '<ellipse cx="32" cy="17.6" rx="17" ry="4.4" fill="#0d0f13"/>' +
+      '<ellipse cx="32" cy="16.4" rx="17" ry="4.2" fill="#1b1e25"/>' +
+      '<path d="M21.4 16.4c0-6.6 4.7-10.9 10.6-10.9s10.6 4.3 10.6 10.9z" fill="url(#' + u + 'ht)"/>' +
+      '<rect x="21.4" y="12.6" width="21.2" height="2.7" fill="#e2b45a" opacity=".9"/>' +
+      '<rect x="21.4" y="12.6" width="21.2" height=".9" fill="#fff0b8" opacity=".8"/>' +
+      '<path d="M26.4 11.8c.6-2.6 2.6-4.2 5.6-4.2" stroke="#8d939e" stroke-width="1" fill="none" opacity=".55" stroke-linecap="round"/>' +
+      /* マイク（口元の右）＋握る手 */
+      '<g transform="rotate(-18 47 44)">' +
+        '<rect x="44.6" y="40" width="4.9" height="15.2" rx="2.45" fill="#23262e"/>' +
+        '<rect x="44.6" y="41.6" width="4.9" height="1.5" fill="#ffd166" opacity=".9"/>' +
+        '<ellipse cx="47" cy="36.6" rx="3.4" ry="4" fill="url(#' + u + 'mc)"/>' +
+        '<path d="M44.4 34.6h5.2M44.1 36.2h5.8M44.4 37.8h5.2" stroke="#6f7d8f" stroke-width=".6" opacity=".85"/>' +
+        '<ellipse cx="47.4" cy="48.6" rx="4.3" ry="3.2" fill="#f7d3b5"/>' +
+        '<path d="M44.2 47.8h6.2M44.5 49.6h5.6" stroke="#dcae90" stroke-width=".65" stroke-linecap="round"/>' +
+      '</g>' +
+      /* きらめき */
+      '<path d="M11.8 9.6l1.2 3.4 3.4 1.2-3.4 1.2-1.2 3.4-1.2-3.4L7.2 14.2l3.4-1.2z" fill="#fff8e1" opacity=".9"/>' +
+      '<path d="M55.6 21.6l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z" fill="#fff8e1" opacity=".75"/>' +
+      '<circle cx="54.4" cy="46.6" r="1.8" fill="#fff8e1" opacity=".55"/>';
+  }
+
   var ICONS = [
     /* ---------- 標準 ---------- */
     {
@@ -114,6 +181,10 @@
     {
       id: 'ic_omori_gold', name: '大森元貴（金）', sub: 'ボーカル＆ギター・金背景', price: 12000, playOnly: true,
       svg: function (name, u) { return omoriSVG(u, '#3a2604', '#ffd166'); }
+    },
+    {
+      id: 'ic_noda_gold', name: '野田洋次郎（金）', sub: 'RADWIMPSボーカル・金背景', price: 12000, playOnly: true,
+      svg: function (name, u) { return nodaSVG(u); }
     },
 
     /* ---------- キーボード＆フルート（ブルー） ---------- */

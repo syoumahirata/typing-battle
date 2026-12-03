@@ -105,7 +105,7 @@
       html: '<p class="small muted">新規登録ボーナスとして</p>' +
         '<div class="welcome-coins">🪙 +' + Store.signupCoins.toLocaleString() + '</div>' +
         '<p class="small muted" style="text-align:center">コインをプレゼントしました。</p>' +
-        '<div class="welcome-note">🎮 <b>「好きな曲は〇〇」「生粋のミセスファン」と大森元貴・藤澤涼架・若井滉斗のアイコン</b>は、' +
+        '<div class="welcome-note">🎮 <b>「好きな曲は〇〇」「生粋のミセスファン」と大森元貴・藤澤涼架・若井滉斗・野田洋次郎のアイコン</b>は、' +
         'ゲームをプレイして稼いだコイン専用です。プレゼントコインでは買えないので、練習や対戦でコツコツ稼ごう！</div>',
       actions: [
         { label: 'ショップを見る', cls: 'btn-primary', onClick: function () { UI.go('shop'); } },
