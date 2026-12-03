@@ -30,7 +30,7 @@
       icon: '🎨',
       desc: 'ショップの有料アイコンから1つ。大森元貴（金）・野田洋次郎（金）12,000コインも狙えます。',
       unit: 500,        // 1回
-      multi: 2250,      // 5連（1回×5 = 2,500 より 250 お得）
+      multi: 4500,      // 10連（1回×10 = 5,000 より 500 お得）
       refundRate: 0.35, // 所持済み（重複）のとき 1回料金の35%を還元
       pool: [
         { id: 'ic_omori_gold',  w: 7,   rarity: 'SSR' },  // 12,000
@@ -63,7 +63,7 @@
       icon: '🏷️',
       desc: 'ショップの称号から1つ。「好きな曲は（金）」「生粋のミセスファン（金）」10,000コインも狙えます。',
       unit: 400,
-      multi: 1800,
+      multi: 3600,      // 10連（1回×10 = 4,000 より 400 お得）
       refundRate: 0.35,
       pool: [
         { id: 't_mrs_gold',   w: 10, rarity: 'SSR' },  // 10,000
@@ -104,7 +104,7 @@
       icon: '⚔️',
       desc: '有料の武器・防具・お守り10種から1つ。当たるたびに残り使用回数が +2回 されます。',
       unit: 300,
-      multi: 1350,
+      multi: 2700,      // 10連（1回×10 = 3,000 より 300 お得）
       refundRate: 0.35,
       pool: [
         { id: 'kb_legend', w: 20,  rarity: 'SSR' },  // 3,000
@@ -244,7 +244,7 @@
   }
 
   function draw(def, count) {
-    var n = count === 5 ? 5 : 1;
+    var n = count === 10 ? 10 : 1;
     var out = [];
     for (var i = 0; i < n; i++) out.push(drawOnce(def));
     return out;

@@ -890,7 +890,9 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
 .gacha-summary b{color:var(--yellow);font-size:14px}
 .gs-refund{color:var(--cyan)}
 .gs-coins{margin-left:auto;color:var(--yellow);font-weight:700}
-.gacha-results{display:flex;flex-direction:column;gap:8px}
+.gacha-results{display:flex;flex-direction:column;gap:8px;max-height:min(48vh,440px);overflow-y:auto;padding-right:3px;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
+.gacha-results::-webkit-scrollbar{width:6px}
+.gacha-results::-webkit-scrollbar-thumb{background:rgba(255,255,255,.18);border-radius:999px}
 .gacha-result{
   display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:14px;
   background:rgba(255,255,255,.04);border:1px solid var(--line);

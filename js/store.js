@@ -1395,8 +1395,8 @@
     if (!def) return { ok: false, error: 'ガチャが見つかりません' };
 
     var p = data.profile;
-    var n = count === 5 ? 5 : 1;
-    var cost = n === 5 ? def.multi : def.unit;
+    var n = count === 10 ? 10 : 1;
+    var cost = n === 10 ? def.multi : def.unit;
     if ((p.coins || 0) < cost) {
       return { ok: false, error: 'コインが足りません（あと ' + (cost - Math.round(p.coins || 0)).toLocaleString() + ' 🪙）' };
     }

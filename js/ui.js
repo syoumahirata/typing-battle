@@ -517,7 +517,7 @@
       Array.prototype.forEach.call(host.querySelectorAll('[data-gacha]'), function (b) {
         b.addEventListener('click', function () {
           var parts = b.getAttribute('data-gacha').split('|');
-          UI.runGacha(parts[0], parts[1] === '5' ? 5 : 1);
+          UI.runGacha(parts[0], parts[1] === '10' ? 10 : 1);
         });
       });
 
@@ -648,9 +648,9 @@
 
       Gacha.list().forEach(function (g) {
         var can1 = coins >= g.unit;
-        var can5 = coins >= g.multi;
+        var can10 = coins >= g.multi;
         var ssr = g.entries.filter(function (e) { return e.rarity === 'SSR'; });
-        var save = g.unit * 5 - g.multi;
+        var save = g.unit * 10 - g.multi;
 
         html += '<div class="gacha-card gacha-' + g.id + '">' +
           '<div class="gacha-head"><span class="gacha-emoji">' + g.icon + '</span>' +
@@ -667,7 +667,7 @@
           '</div>' +
           '<div class="gacha-btns">' +
             '<button class="btn btn-sm btn-primary" data-gacha="' + g.id + '|1"' + (can1 ? '' : ' disabled') + '>1回 ' + g.unit.toLocaleString() + ' 🪙</button>' +
-            '<button class="btn btn-sm btn-primary" data-gacha="' + g.id + '|5"' + (can5 ? '' : ' disabled') + '>5連 ' + g.multi.toLocaleString() + ' 🪙<em class="gacha-save">' + save.toLocaleString() + 'お得</em></button>' +
+            '<button class="btn btn-sm btn-primary" data-gacha="' + g.id + '|10"' + (can10 ? '' : ' disabled') + '>10連 ' + g.multi.toLocaleString() + ' 🪙<em class="gacha-save">' + save.toLocaleString() + 'お得</em></button>' +
           '</div></div>';
       });
 
@@ -681,8 +681,8 @@
       if (global.Gacha) Gacha.refresh();
       var def = Gacha.find(typeId);
       if (!def) return;
-      var n = count === 5 ? 5 : 1;
-      var cost = n === 5 ? def.multi : def.unit;
+      var n = count === 10 ? 10 : 1;
+      var cost = n === 10 ? def.multi : def.unit;
       var coins = Math.round(Store.profile.coins || 0);
       if (coins < cost) {
         UI.toast('コインが足りません（あと ' + (cost - coins).toLocaleString() + ' 🪙）');
@@ -691,7 +691,7 @@
 
       UI.modal({
         title: '🎰 ' + def.name,
-        html: '<p class="gacha-confirm">' + esc(def.name) + 'を' + (n === 5 ? '5連' : '1回') +
+        html: '<p class="gacha-confirm">' + esc(def.name) + 'を' + (n === 10 ? '10連' : '1回') +
             '（<b>' + cost.toLocaleString() + ' 🪙</b>）引きますか？</p>' +
           '<p class="muted tiny gacha-confirm-sub">所持コイン ' + coins.toLocaleString() + ' 🪙 → ' +
             (coins - cost).toLocaleString() + ' 🪙' +
@@ -707,7 +707,7 @@
 
     /** 抽選中の演出 → 結果モーダル */
     _rollGacha: function (def, n) {
-      var cost = n === 5 ? def.multi : def.unit;
+      var cost = n === 10 ? def.multi : def.unit;
       var coins = Math.round(Store.profile.coins || 0);
       if (coins < cost) {
         UI.toast('コインが足りません（あと ' + (cost - coins).toLocaleString() + ' 🪙）');
@@ -723,7 +723,7 @@
         strip.push(pool[Math.floor(Math.random() * pool.length)].name);
       }
       UI.modal({
-        title: '🎰 ' + def.name + '（' + (n === 5 ? '5連' : '1回') + '）',
+        title: '🎰 ' + def.name + '（' + (n === 10 ? '10連' : '1回') + '）',
         html: '<div class="gacha-roll">' +
           '<div class="gacha-reel"><div class="gacha-reel-track">' +
             strip.map(function (t) { return '<span>' + esc(t) + '</span>'; }).join('') +
@@ -773,7 +773,7 @@
       });
 
       var html = '<div class="gacha-summary">' +
-        '<span>' + (r.count === 5 ? '5連' : '1回') + ' <b>' + r.cost.toLocaleString() + '🪙</b></span>' +
+        '<span>' + (r.count === 10 ? '10連' : '1回') + ' <b>' + r.cost.toLocaleString() + '🪙</b></span>' +
         (r.refund ? '<span class="gs-refund">残念賞の還元 +' + r.refund.toLocaleString() + '🪙</span>' : '') +
         '<span class="gs-coins">のこり ' + r.coins.toLocaleString() + '🪙</span></div>';
 
@@ -789,7 +789,7 @@
           tag = '還元 +' + (x.refund || 0).toLocaleString() + '🪙'; tagCls = 'is-dupe';
         }
 
-        html += '<div class="gacha-result ' + Gacha.TIERS[x.rarity].cls + '" style="animation-delay:' + (i * 110) + 'ms">' +
+        html += '<div class="gacha-result ' + Gacha.TIERS[x.rarity].cls + '" style="animation-delay:' + (i * (r.count > 5 ? 70 : 110)) + 'ms">' +
           '<span class="gr-badge ' + Gacha.TIERS[x.rarity].cls + '">' + x.rarity + '</span>' +
           '<span class="gr-thumb">' + UI._gachaThumb(x) + '</span>' +
           '<span class="gr-main"><b>' + esc(x.name) + '</b>' +
@@ -803,6 +803,11 @@
           '<input id="gacha-song" maxlength="24" value="' + Title.esc(Store.favoriteSong()) + '" placeholder="曲名を入力"></label>';
       }
 
+      /* 「もう1回」は引いた回数と同じ回数で引く（1回→1回、10連→10連） */
+      var again = r.count === 10 ? 10 : 1;
+      var againCost = again === 10 ? def.multi : def.unit;
+      var canAgain = (r.coins || 0) >= againCost;
+
       var actions = [{
         label: songNew ? '受け取る' : 'とじる', cls: 'btn-primary',
         onClick: function () {
@@ -814,8 +819,9 @@
           UI.renderShop(); UI.renderHeader(); UI.renderRanking();
         }
       }, {
-        label: 'もう1回', cls: 'btn-ghost',
-        onClick: function () { UI.runGacha(def.id, 1); }
+        label: again === 10 ? 'もう1回（10連 ' + againCost.toLocaleString() + '🪙）' : 'もう1回',
+        cls: 'btn-ghost', disabled: !canAgain,
+        onClick: function () { UI.runGacha(def.id, again); }
       }];
 
       UI.modal({ title: '🎉 ガチャ結果', html: html, actions: actions });
@@ -835,7 +841,7 @@
 
       var html = '<div class="gacha-rates-head">' +
         '<span>' + def.icon + ' ' + esc(def.name) + '</span>' +
-        '<span class="grh-price">1回 ' + def.unit.toLocaleString() + '🪙 ／ 5連 ' + def.multi.toLocaleString() + '🪙</span></div>' +
+        '<span class="grh-price">1回 ' + def.unit.toLocaleString() + '🪙 ／ 10連 ' + def.multi.toLocaleString() + '🪙</span></div>' +
         '<p class="muted tiny">合計 100%。価格が高いアイテムほど当たりにくくなっています。' +
         (def.kind === 'gear' ? '装備は当たるたびに残り使用回数 +' + Gear.USES_PER_BUY + '回。' : '所持済みは ' + def.refund.toLocaleString() + '🪙 還元。') + '</p>' +
         '<div class="gacha-rates">';
@@ -1867,6 +1873,7 @@
         var b = document.createElement('button');
         b.className = 'btn ' + (a.cls || 'btn-ghost');
         b.textContent = a.label;
+        if (a.disabled) b.disabled = true;
         b.addEventListener('click', function () {
           box.hidden = true;
           if (a.onClick) a.onClick();
