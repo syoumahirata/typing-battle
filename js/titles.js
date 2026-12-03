@@ -3,7 +3,8 @@
    ・オリジナル称号20種（各1,000コイン）
    ・「好きな曲は〇〇」（3,000コイン／曲名は購入後も変更可）
    ・「生粋のミセスファン」3色（緑3,000 / 赤5,000 / 金10,000）
-   ・CUTIE STREET メンバー別「〇〇のファン」8種（金10,000・常設）
+   ・⏰ 期間限定（2026-12-06 23:59:59 JST まで）
+       Wimper（金10,000）／CUTIE STREET メンバー別「〇〇のファン」8種（金10,000）
    ========================================================= */
 (function (global) {
   'use strict';
@@ -13,6 +14,10 @@
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
     });
   }
+
+  /* 期間限定（2026-12-06 23:59:59 JST まで）— アイコン側（js/icons.js）と同じ期限・ラベル */
+  var LIMIT_UNTIL = '2026-12-06T23:59:59+09:00';
+  var LIMIT_LABEL = '〜12/6 期間限定';
 
   var TITLES = [
     /* ---- オリジナル称号（20個 / 各1,000コイン） ---- */
@@ -50,18 +55,18 @@
     /* ---- ⏰ 期間限定（2026-12-06 23:59:59 JST まで） ---- */
     {
       id: 't_wimper_gold', name: 'Wimper', price: 10000, variant: 'gold', playOnly: true,
-      limitedUntil: '2026-12-06T23:59:59+09:00', limitedLabel: '〜12/6 期間限定'
+      limitedUntil: LIMIT_UNTIL, limitedLabel: LIMIT_LABEL
     },
 
-    /* ---- CUTIE STREET メンバー別（金・常設／配布コイン不可） ---- */
-    { id: 't_cs_sano',     name: '佐野愛花のファン', price: 10000, variant: 'gold', playOnly: true },
-    { id: 't_cs_furusawa', name: '古澤里紗のファン', price: 10000, variant: 'gold', playOnly: true },
-    { id: 't_cs_itakura',  name: '板倉可奈のファン', price: 10000, variant: 'gold', playOnly: true },
-    { id: 't_cs_kawamoto', name: '川本笑瑠のファン', price: 10000, variant: 'gold', playOnly: true },
-    { id: 't_cs_masuda',   name: '増田彩乃のファン', price: 10000, variant: 'gold', playOnly: true },
-    { id: 't_cs_manabe',   name: '真鍋凪咲のファン', price: 10000, variant: 'gold', playOnly: true },
-    { id: 't_cs_umeda',    name: '梅田みゆのファン', price: 10000, variant: 'gold', playOnly: true },
-    { id: 't_cs_sakuraba', name: '桜庭遥花のファン', price: 10000, variant: 'gold', playOnly: true }
+    /* ---- ⏰ 期間限定：CUTIE STREET メンバー別「〇〇のファン」（金10,000／配布コイン不可） ---- */
+    { id: 't_cs_sano',     name: '佐野愛花のファン', price: 10000, variant: 'gold', playOnly: true, limitedUntil: LIMIT_UNTIL, limitedLabel: LIMIT_LABEL },
+    { id: 't_cs_furusawa', name: '古澤里紗のファン', price: 10000, variant: 'gold', playOnly: true, limitedUntil: LIMIT_UNTIL, limitedLabel: LIMIT_LABEL },
+    { id: 't_cs_itakura',  name: '板倉可奈のファン', price: 10000, variant: 'gold', playOnly: true, limitedUntil: LIMIT_UNTIL, limitedLabel: LIMIT_LABEL },
+    { id: 't_cs_kawamoto', name: '川本笑瑠のファン', price: 10000, variant: 'gold', playOnly: true, limitedUntil: LIMIT_UNTIL, limitedLabel: LIMIT_LABEL },
+    { id: 't_cs_masuda',   name: '増田彩乃のファン', price: 10000, variant: 'gold', playOnly: true, limitedUntil: LIMIT_UNTIL, limitedLabel: LIMIT_LABEL },
+    { id: 't_cs_manabe',   name: '真鍋凪咲のファン', price: 10000, variant: 'gold', playOnly: true, limitedUntil: LIMIT_UNTIL, limitedLabel: LIMIT_LABEL },
+    { id: 't_cs_umeda',    name: '梅田みゆのファン', price: 10000, variant: 'gold', playOnly: true, limitedUntil: LIMIT_UNTIL, limitedLabel: LIMIT_LABEL },
+    { id: 't_cs_sakuraba', name: '桜庭遥花のファン', price: 10000, variant: 'gold', playOnly: true, limitedUntil: LIMIT_UNTIL, limitedLabel: LIMIT_LABEL }
   ];
 
   var byId = {};

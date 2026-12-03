@@ -92,7 +92,7 @@
         { id: 't_song_gold',  w: 3, rarity: 'SSR' },  // 10,000（0.3%）
         /* ⏰ 期間限定（〜12/6）：Wimper（金）10,000は期間中だけSSRに入る */
         { id: 't_wimper_gold', w: 3, rarity: 'SSR' },  // 10,000（0.3%）
-        /* CUTIE STREET メンバー別（金）10,000×8種は常設SSR（どのSSRも0.3%） */
+        /* ⏰ 期間限定（〜12/6）：CUTIE STREET メンバー別（金）10,000×8種も期間中だけSSRに入る */
         { id: 't_cs_sano',     w: 3, rarity: 'SSR' },  // 10,000（0.3%）
         { id: 't_cs_furusawa', w: 3, rarity: 'SSR' },  // 10,000（0.3%）
         { id: 't_cs_itakura',  w: 3, rarity: 'SSR' },  // 10,000（0.3%）
