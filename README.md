@@ -6,7 +6,7 @@
 
 ![TYPE BATTLE](preview.png)
 
-スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png) / [ショップ](screenshots/shop.png) / [ガチャ](screenshots/gacha.png) / [公式認証・開発者バッジ](screenshots/badges.png) / [プレゼントボックス](screenshots/presents.png) / [ミッション](screenshots/missions.png) / [アイコン](screenshots/icons.png) / [対戦のアイコン](screenshots/icons-battle.png) / [装備の破損](screenshots/gear-durability.png) / [校内ランキング](screenshots/school.png) / [学校コード未登録のエラー](screenshots/school-error.png) / [称号](screenshots/titles.png) / [着せ替えテーマ](screenshots/themes.png) / [じぶんで指定](screenshots/custom-theme.png) / [野田洋次郎（金）アイコン](screenshots/noda-gold.png) / [新規登録ボーナス](screenshots/welcome-modal.png) / [新規登録ボーナスとショップ](screenshots/welcome-coins.png) / [限定称号（プレイ獲得コイン専用）](screenshots/welcome-coins-titles.png) / [アカウント削除](screenshots/account-delete.png)
+スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png) / [ショップ](screenshots/shop.png) / [ガチャ](screenshots/gacha.png) / [ガチャ10連](screenshots/gacha-10.png) / [10連の結果](screenshots/gacha-10-result.png) / [公式認証・開発者バッジ](screenshots/badges.png) / [プレゼントボックス](screenshots/presents.png) / [ミッション](screenshots/missions.png) / [アイコン](screenshots/icons.png) / [対戦のアイコン](screenshots/icons-battle.png) / [装備の破損](screenshots/gear-durability.png) / [校内ランキング](screenshots/school.png) / [学校コード未登録のエラー](screenshots/school-error.png) / [称号](screenshots/titles.png) / [着せ替えテーマ](screenshots/themes.png) / [じぶんで指定](screenshots/custom-theme.png) / [野田洋次郎（金）アイコン](screenshots/noda-gold.png) / [新規登録ボーナス](screenshots/welcome-modal.png) / [新規登録ボーナスとショップ](screenshots/welcome-coins.png) / [限定称号（プレイ獲得コイン専用）](screenshots/welcome-coins-titles.png) / [アカウント削除](screenshots/account-delete.png)
 
 ---
 
@@ -251,6 +251,10 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 | ⚔️ 装備 | 300 | 2,700（300お得） | 有料装備10種（伝説の鍵盤3,000、ドラゴンアーマー1,500、レインボー1,200、星のお守り1,200、招き猫700、チェインメイル600、ゲーミング500、パーカー200、メカニカル150、鈴150） |
 
 10連はどれも「1回 × 10」からちょうど1回分お得（10%OFF）。2026-12-03 の v=48 で5連（2,250 / 1,800 / 1,350）から10連に変更しました。
+
+![ガチャ10連](screenshots/gacha-10.png)
+
+![10連の結果画面（「もう1回」も10連）](screenshots/gacha-10-result.png)
 
 **確率（提供割合）** — 価格が高いアイテムほど当たりにくい重み付き抽選。合計100%で、ショップのガチャ欄「提供割合を見る」からいつでも一覧を確認できます。
 
