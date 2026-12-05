@@ -225,6 +225,20 @@
     return { wpm: wpm, acc: acc };
   }
 
+  /** プレイ画面の 🪙 コイン倍率UP 表示 */
+  function renderBoostChip() {
+    var el = $('play-boost');
+    if (!el) return;
+    var st = (global.Store && Store.coinBoostState) ? Store.coinBoostState() : null;
+    if (st && st.on) {
+      el.hidden = false;
+      el.innerHTML = '🪙 コイン倍率UP <b>ON</b> <small>残り ' + st.uses + '回・このプレイで1回使用</small>';
+    } else {
+      el.hidden = true;
+      el.textContent = '';
+    }
+  }
+
   function liveXp() {
     var wpm = G.elapsed > 0.2 ? (G.keys / 5) / (G.elapsed / 60) : 0;
     var acc = (G.keys + G.miss) > 0 ? G.keys / (G.keys + G.miss) : 1;
@@ -469,6 +483,7 @@
     G.engine = new Romaji.Engine(nextWord());
     renderWord();
     setStats();
+    renderBoostChip();
 
     G.startedAt = Date.now();
     G.running = true;
@@ -541,6 +556,7 @@
     G.engine = new Romaji.Engine(nextWord());
     renderWord();
     setStats();
+    renderBoostChip();
 
     G.startedAt = Date.now();
     G.running = true;
@@ -579,6 +595,7 @@
     G.engine = new Romaji.Engine(nextWord());
     renderWord();
     setStats();
+    renderBoostChip();
     if (global.Team) Team.renderBoard();
 
     G.startedAt = Date.now();
@@ -620,10 +637,20 @@
     }
     coins = Math.max(1, coins);
 
+    // 🪙 コイン倍率UP：ONなら残り回数を1消費して 2〜10倍を抽選し、獲得コインに乗算
+    var baseCoins = coins;
+    var boost = null;
+    if (global.Store && typeof Store.consumeCoinBoost === 'function') {
+      boost = Store.consumeCoinBoost();
+      if (boost && boost.activated) coins = Math.round(baseCoins * (boost.mult || 1));
+    }
+
     var payload = {
       mode: G.mode,
       result: result,
       coins: coins,
+      coinsBase: baseCoins,
+      coinBoost: boost,
       score: score,
       wpm: wpm,
       acc: acc * 100,

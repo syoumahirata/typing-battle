@@ -248,6 +248,9 @@
         equipped: { weapon: Gear.DEFAULTS.weapon, armor: Gear.DEFAULTS.armor, charm: Gear.DEFAULTS.charm },
         gearUses: {},
         gearUsesAt: 0,
+        coinBoostUses: 0,        // 🪙 コイン倍率UP の残り使用回数（5回分3,000コインで買い足し）
+        coinBoostOn: false,      // ONにしておくとコイン獲得プレイのたびに1回使う
+        coinBoostAt: 0,
         schoolCode: '',
         schoolName: '',
         ownedIcons: defaultIcons(),
@@ -420,6 +423,9 @@
       titleUpdatedAt: p.titleUpdatedAt || 0,
       gearUses: p.gearUses || {},
       gearUsesAt: p.gearUsesAt || 0,
+      coinBoostUses: Math.max(0, Math.round(Number(p.coinBoostUses) || 0)),
+      coinBoostOn: !!p.coinBoostOn && Math.max(0, Math.round(Number(p.coinBoostUses) || 0)) > 0,
+      coinBoostAt: p.coinBoostAt || 0,
       missions: p.missions || freshMissionData(),
       claimedPresents: p.claimedPresents || [],
       hiddenPresents: p.hiddenPresents || [],
@@ -509,6 +515,11 @@
       }
     });
     if (typeof data.profile.gearUsesAt !== 'number') data.profile.gearUsesAt = 0;
+
+    // 旧データ移行（🪙 コイン倍率UP：未設定なら0回・OFF）
+    data.profile.coinBoostUses = Math.max(0, Math.round(Number(data.profile.coinBoostUses) || 0));
+    data.profile.coinBoostOn = !!data.profile.coinBoostOn && data.profile.coinBoostUses > 0;
+    if (typeof data.profile.coinBoostAt !== 'number') data.profile.coinBoostAt = 0;
     if (typeof data.profile.schoolCode !== 'string') data.profile.schoolCode = '';
     if (typeof data.profile.schoolName !== 'string') data.profile.schoolName = '';
     // 旧データ移行（学年・組：未設定）
@@ -851,6 +862,10 @@
         p.gearUses = Object.assign({}, c.gearUses);
         p.gearUsesAt = Number(c.gearUsesAt) || Date.now();
       }
+      // 🪙 コイン倍率UP もアイテム扱い：没収時はクラウドの値（通常0）に合わせる
+      p.coinBoostUses = Math.max(0, Math.round(Number(c.coinBoostUses) || 0));
+      p.coinBoostOn = !!c.coinBoostOn && p.coinBoostUses > 0;
+      p.coinBoostAt = Number(c.coinBoostAt) || Date.now();
       if (c.equipped && typeof c.equipped === 'object') {
         p.equipped = Object.assign({}, Gear.DEFAULTS, safeEquipped(c.equipped));
       }
@@ -949,6 +964,16 @@
           }
         });
       }
+    }
+
+    /* ---- 🪙 コイン倍率UP（残り回数・ON/OFF は新しい方を採用） ---- */
+    var boostCloudAt = Number(c.coinBoostAt) || 0;
+    var boostLocalAt = Number(p.coinBoostAt) || 0;
+    if (boostCloudAt > boostLocalAt) {
+      p.coinBoostUses = Math.max(0, Math.round(Number(c.coinBoostUses) || 0));
+      p.coinBoostOn = !!c.coinBoostOn && p.coinBoostUses > 0;
+      p.coinBoostAt = boostCloudAt;
+      changed = true;
     }
     var cloudIcon = c.equippedIcon || (c.equipped && c.equipped.icon) || '';
     if (Icon.find(cloudIcon) && cloudIcon !== p.equippedIcon) {
@@ -1439,6 +1464,74 @@
   }
 
   function gearStats() { return Gear.stats(data.profile.equipped); }
+
+  /* ---------------- 🪙 コイン倍率UP（アイテムブースト） ---------------- */
+  /** 今の状態（残り回数・ON/OFF・価格・確率） */
+  function coinBoostState() {
+    var def = Gear.COIN_BOOST;
+    var p = data && data.profile;
+    var uses = p ? Math.max(0, Math.floor(Number(p.coinBoostUses) || 0)) : 0;
+    return {
+      uses: uses,
+      on: !!(p && p.coinBoostOn) && uses > 0,
+      price: def.price,
+      usesPerBuy: def.uses,
+      rates: Gear.coinBoostRates()
+    };
+  }
+
+  /** 5回分 3,000コインを購入（何度でも買いだめ可：残り回数に +5） */
+  function buyCoinBoost() {
+    if (!data || !data.profile) return { ok: false, error: 'ログインしてください' };
+    var def = Gear.COIN_BOOST;
+    var p = data.profile;
+    var coins = Math.max(0, Math.round(Number(p.coins) || 0));
+    if (coins < def.price) {
+      return { ok: false, error: 'コインが足りません（あと ' + (def.price - coins).toLocaleString() + ' 🪙）' };
+    }
+    spendCoins(def.price);                       // 通常コイン（配布コイン優先）から支払う
+    p.coinBoostUses = Math.max(0, Math.round(Number(p.coinBoostUses) || 0)) + def.uses;
+    p.coinBoostOn = true;                        // 買ったらON（プレイ前ならOFFにできる）
+    p.coinBoostAt = Date.now();
+    save(); pushCloud(800);
+    return { ok: true, uses: p.coinBoostUses, on: p.coinBoostOn, coins: p.coins };
+  }
+
+  /** ON/OFF の切り替え（残り0回ならONにはできない） */
+  function setCoinBoostOn(on) {
+    if (!data || !data.profile) return { ok: false, error: 'ログインしてください' };
+    var p = data.profile;
+    var uses = Math.max(0, Math.floor(Number(p.coinBoostUses) || 0));
+    if (on && uses <= 0) return { ok: false, error: 'コイン倍率UPをまだ持っていません（ショップで購入できます）' };
+    p.coinBoostOn = !!on;
+    p.coinBoostAt = Date.now();
+    save(); pushCloud(800);
+    return { ok: true, on: p.coinBoostOn, uses: uses };
+  }
+
+  /**
+   * コイン獲得プレイの終了時に1回ぶん消費して倍率を引く。
+   * ONでない／残り0回のときは何も消費せず activated:false を返す。
+   */
+  function consumeCoinBoost() {
+    if (!data || !data.profile) return { activated: false, reason: 'login', usesLeft: 0 };
+    var p = data.profile;
+    var uses = Math.max(0, Math.floor(Number(p.coinBoostUses) || 0));
+    if (!p.coinBoostOn) return { activated: false, reason: 'off', usesLeft: uses };
+    if (uses <= 0) {
+      p.coinBoostOn = false;
+      p.coinBoostAt = Date.now();
+      save(); pushCloud(800);
+      return { activated: false, reason: 'empty', usesLeft: 0 };
+    }
+    var mult = Gear.rollCoinBoost();
+    uses -= 1;
+    p.coinBoostUses = uses;
+    p.coinBoostOn = uses > 0;                    // 使い切ったら自動でOFF
+    p.coinBoostAt = Date.now();
+    save(); pushCloud(600);
+    return { activated: true, mult: mult, usesLeft: uses, on: p.coinBoostOn };
+  }
 
   /* ---------------- ガチャ ---------------- */
   /**
@@ -2342,6 +2435,10 @@
     gearStats: gearStats,
     gearUses: gearUses,
     useBattleGear: useBattleGear,
+    coinBoostState: coinBoostState,
+    buyCoinBoost: buyCoinBoost,
+    setCoinBoostOn: setCoinBoostOn,
+    consumeCoinBoost: consumeCoinBoost,
     rollGacha: rollGacha,
 
     /* ミッション */

@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#12102a">
 <title>TYPE BATTLE｜リアルタイム対戦タイピング</title>
 <meta name="description" content="日本語ローマ字対応。ルームコードで友達とリアルタイム対戦、ひとりでポイント稼ぎ、フレンドランキング。">
-<link rel="stylesheet" href="css/style.css?v=56">
+<link rel="stylesheet" href="css/style.css?v=57">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%236c5cff'/%3E%3Ctext x='50' y='68' font-size='54' text-anchor='middle' fill='white' font-family='sans-serif'%3E⌨%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -271,6 +271,7 @@
 
     <!-- ================= PLAY ================= -->
     <section class="screen" id="screen-play">
+    <div class="play-boost" id="play-boost" hidden></div>
       <div class="team-board" id="team-board" hidden>
         <div class="tb-side a" id="tb-a">
           <div class="tb-head"><span class="tb-tag a">RED</span><b>TEAM A</b><span class="tb-num" id="tb-a-num">0</span></div>
@@ -350,6 +351,8 @@
           <span class="coin-gain">🪙 <b id="result-coins">+0</b></span>
           <span class="lv-up" id="result-levelup" hidden>LEVEL UP!</span>
         </div>
+
+        <div class="result-boost" id="result-boost" hidden></div>
 
         <div class="result-grid">
           <div class="rg-item"><span>スコア</span><b id="r-score">0</b></div>
@@ -571,24 +574,24 @@
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="vendor/jsQR.js"></script>
-<script src="js/romaji.js?v=56"></script>
-<script src="js/words.js?v=56"></script>
-<script src="js/themes.js?v=56"></script>
-<script src="js/custom.js?v=56"></script>
-<script src="js/gear.js?v=56"></script>
-<script src="js/icons.js?v=56"></script>
-<script src="js/limited.js?v=56"></script>
-<script src="js/titles.js?v=56"></script>
-<script src="js/gacha.js?v=56"></script>
-<script src="js/missions.js?v=56"></script>
-<script src="js/presents.js?v=56"></script>
-<script src="js/sfx.js?v=56"></script>
-<script src="js/store.js?v=56"></script>
-<script src="js/auth.js?v=56"></script>
-<script src="js/net.js?v=56"></script>
-<script src="js/game.js?v=56"></script>
-<script src="js/team.js?v=56"></script>
-<script src="js/ui.js?v=56"></script>
-<script src="js/main.js?v=56"></script>
+<script src="js/romaji.js?v=57"></script>
+<script src="js/words.js?v=57"></script>
+<script src="js/themes.js?v=57"></script>
+<script src="js/custom.js?v=57"></script>
+<script src="js/gear.js?v=57"></script>
+<script src="js/icons.js?v=57"></script>
+<script src="js/limited.js?v=57"></script>
+<script src="js/titles.js?v=57"></script>
+<script src="js/gacha.js?v=57"></script>
+<script src="js/missions.js?v=57"></script>
+<script src="js/presents.js?v=57"></script>
+<script src="js/sfx.js?v=57"></script>
+<script src="js/store.js?v=57"></script>
+<script src="js/auth.js?v=57"></script>
+<script src="js/net.js?v=57"></script>
+<script src="js/game.js?v=57"></script>
+<script src="js/team.js?v=57"></script>
+<script src="js/ui.js?v=57"></script>
+<script src="js/main.js?v=57"></script>
 </body>
 </html>

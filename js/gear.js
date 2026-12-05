@@ -37,6 +37,54 @@
   /** 有料装備の使用回数（1回購入ごと） */
   var USES_PER_BUY = 2;
 
+  /* ---------------------------------------------------------
+     🪙 コイン倍率UP（武器・防具・お守りとは別枠のアイテムブースト）
+     ・5回分 3,000コインで購入。買うたびに残り回数が +5 され、いくつでも買いだめできる
+     ・ONにしておくと、コインを獲得するプレイ（練習・対戦・チーム戦）のたびに1回ぶん使う
+     ・2倍が最も出やすく、10倍に向かって確率が下がる（合計 100%）
+     --------------------------------------------------------- */
+  var COIN_BOOST = {
+    id: 'cb_boost',
+    name: 'コイン倍率UP',
+    icon: '🪙',
+    price: 3000,       // 1パック（5回分）の価格。通常コインで買える
+    uses: 5,           // 1パックで使える回数（購入ごとに加算）
+    rates: [
+      { mult: 2, weight: 40 },
+      { mult: 3, weight: 25 },
+      { mult: 4, weight: 15 },
+      { mult: 5, weight: 10 },
+      { mult: 6, weight: 5 },
+      { mult: 7, weight: 2.5 },
+      { mult: 8, weight: 1.5 },
+      { mult: 9, weight: 0.7 },
+      { mult: 10, weight: 0.3 }
+    ]
+  };
+
+  /** 倍率抽選（2倍が最も高く、10倍に向かって低くなる重み付き） */
+  function rollCoinBoost(rnd) {
+    var draw = typeof rnd === 'function' ? rnd() : Math.random();
+    var total = 0;
+    var i;
+    for (i = 0; i < COIN_BOOST.rates.length; i++) total += COIN_BOOST.rates[i].weight;
+    var t = draw * total;
+    for (i = 0; i < COIN_BOOST.rates.length; i++) {
+      t -= COIN_BOOST.rates[i].weight;
+      if (t < 0) return COIN_BOOST.rates[i].mult;
+    }
+    return COIN_BOOST.rates[COIN_BOOST.rates.length - 1].mult;
+  }
+
+  /** 画面表示用の確率表（%・合計100） */
+  function coinBoostRates() {
+    var total = 0;
+    COIN_BOOST.rates.forEach(function (x) { total += x.weight; });
+    return COIN_BOOST.rates.map(function (x) {
+      return { mult: x.mult, weight: x.weight, percent: total > 0 ? (x.weight / total) * 100 : 0 };
+    });
+  }
+
   function list(slot) { return (ITEMS[slot] || []).slice(); }
 
   function find(slot, id) {
@@ -77,6 +125,9 @@
     ITEMS: ITEMS,
     DEFAULTS: DEFAULTS,
     USES_PER_BUY: USES_PER_BUY,
+    COIN_BOOST: COIN_BOOST,
+    rollCoinBoost: rollCoinBoost,
+    coinBoostRates: coinBoostRates,
     list: list,
     find: find,
     findAny: findAny,

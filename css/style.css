@@ -683,6 +683,62 @@ body.locked #app{filter:blur(7px);opacity:.28;pointer-events:none;user-select:no
 }
 .result-broken small{color:var(--ink-mute);font-size:11px}
 
+/* ---------- 🪙 コイン倍率UP（アイテムブースト） ---------- */
+.result-boost{
+  margin:12px auto 4px;max-width:520px;padding:11px 14px;border-radius:14px;
+  display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;
+  background:linear-gradient(135deg,rgba(var(--yellow-rgb),.18),rgba(255,159,67,.10));
+  border:1px solid rgba(var(--yellow-rgb),.45);color:var(--ink);
+  font-size:12.5px;line-height:1.6;
+  animation:boostGlow 1.8s ease-in-out 2;
+}
+.result-boost .rb-head{font-weight:800;color:var(--yellow);font-size:13.5px}
+.result-boost .rb-head b{font-family:var(--mono);font-size:17px}
+.result-boost .rb-flow{font-family:var(--mono);color:var(--ink-dim)}
+.result-boost .rb-flow b{color:var(--yellow);font-size:15px}
+.result-boost .rb-left{font-size:11px;color:var(--ink-mute)}
+@keyframes boostGlow{
+  0%,100%{box-shadow:0 0 0 rgba(var(--yellow-rgb),0)}
+  50%{box-shadow:0 0 24px rgba(var(--yellow-rgb),.35)}
+}
+
+.play-boost{
+  margin:0 auto 10px;max-width:520px;padding:7px 14px;border-radius:12px;text-align:center;
+  background:rgba(var(--yellow-rgb),.12);border:1px solid rgba(var(--yellow-rgb),.38);
+  color:var(--yellow);font-size:11.5px;font-weight:700;letter-spacing:.02em;
+}
+.play-boost b{font-family:var(--mono);font-size:12.5px}
+.play-boost small{display:block;font-size:10px;font-weight:600;color:var(--ink-mute);margin-top:1px}
+
+.boost-panel{grid-column:1/-1}
+.boost-panel.is-on{border-color:rgba(var(--yellow-rgb),.45)}
+.boost-body{display:flex;flex-direction:column;gap:12px;margin-top:12px}
+.boost-status{
+  display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+  padding:12px 14px;border-radius:14px;
+  background:rgba(255,255,255,.035);border:1px solid var(--line);
+}
+.boost-status.is-on{background:rgba(var(--yellow-rgb),.10);border-color:rgba(var(--yellow-rgb),.38)}
+.bs-label{font-size:11.5px;font-weight:700;color:var(--ink-dim);flex:1;min-width:150px}
+.boost-status.is-on .bs-label{color:var(--yellow)}
+.bs-uses{font-size:12px;color:var(--ink-dim);white-space:nowrap}
+.bs-uses b{font-family:var(--mono);font-size:22px;color:var(--yellow);margin:0 2px}
+.bs-pack{font-size:10.5px;color:var(--ink-mute);font-family:var(--mono)}
+.boost-buy{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.boost-buy-btn{min-width:190px}
+.boost-rates{display:flex;flex-direction:column;gap:6px}
+.br-title{font-size:10.5px;color:var(--ink-mute);font-family:var(--mono);letter-spacing:.04em}
+.br-chips{display:flex;flex-wrap:wrap;gap:6px}
+.br-chip{
+  padding:4px 9px;border-radius:8px;font-size:11px;font-weight:700;
+  background:rgba(255,255,255,.05);border:1px solid var(--line);color:var(--ink-dim);
+  font-family:var(--mono);
+}
+.br-chip b{color:var(--ink);font-weight:800;margin-left:3px}
+.br-chip.is-rare{background:rgba(var(--pink-rgb),.12);border-color:rgba(var(--pink-rgb),.42);color:#ffc7d6}
+.br-chip.is-rare b{color:#fff}
+.boost-actions{display:flex;gap:8px;flex-wrap:wrap}
+
 /* ---------- ranking tabs / 学校 ---------- */
 .rank-tabs{
   display:flex;gap:6px;padding:4px;border-radius:14px;background:rgba(0,0,0,.3);

@@ -6,7 +6,7 @@
 
 ![TYPE BATTLE](preview.png)
 
-スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png) / [ショップ](screenshots/shop.png) / [ガチャ](screenshots/gacha.png) / [ガチャ10連](screenshots/gacha-10.png) / [10連の結果](screenshots/gacha-10-result.png) / [提供割合（SSR 0.3%）](screenshots/gacha-ssr-03-v50-icon.png) / [重複還元（ランク別）](screenshots/gacha-refund-v49.png) / [提供割合の重複還元](screenshots/gacha-refund-rates-v49.png) / [公式認証・開発者バッジ](screenshots/badges.png) / [プレゼントボックス](screenshots/presents.png) / [ミッション](screenshots/missions.png) / [アイコン](screenshots/icons.png) / [対戦のアイコン](screenshots/icons-battle.png) / [装備の破損](screenshots/gear-durability.png) / [校内ランキング](screenshots/school.png) / [学校コード未登録のエラー](screenshots/school-error.png) / [称号](screenshots/titles.png) / [着せ替えテーマ](screenshots/themes.png) / [じぶんで指定](screenshots/custom-theme.png) / [野田洋次郎（金）アイコン](screenshots/noda-gold.png) / [新規登録ボーナス](screenshots/welcome-modal.png) / [新規登録ボーナスとショップ](screenshots/welcome-coins.png) / [限定称号（プレイ獲得コイン専用）](screenshots/welcome-coins-titles.png) / [アカウント削除](screenshots/account-delete.png) / [ミセス全133曲（v52）](screenshots/mrs-all-songs-v52.png) / [2回目は別の曲（v52）](screenshots/mrs-all-songs-v52-2nd.png) / [CUTIE STREET メンバー別金称号とガチャ（v54）](screenshots/cutie-titles-v54.png) / [期間限定になった金称号8種（v55）](screenshots/cutie-titles-limited-v55.png) / [プレゼントの受取期限と新規ユーザー設定（v56）](screenshots/present-options-v56.png) / [期限付きプレゼントの表示（v56）](screenshots/present-expiry-v56.png)
+スクリーンショット: [ログイン](screenshots/login.png) / [ホーム](screenshots/home.png) / [対戦](screenshots/battle.png) / [結果](screenshots/result.png) / [ランキング](screenshots/ranking.png) / [ショップ](screenshots/shop.png) / [ガチャ](screenshots/gacha.png) / [ガチャ10連](screenshots/gacha-10.png) / [10連の結果](screenshots/gacha-10-result.png) / [提供割合（SSR 0.3%）](screenshots/gacha-ssr-03-v50-icon.png) / [重複還元（ランク別）](screenshots/gacha-refund-v49.png) / [提供割合の重複還元](screenshots/gacha-refund-rates-v49.png) / [公式認証・開発者バッジ](screenshots/badges.png) / [プレゼントボックス](screenshots/presents.png) / [ミッション](screenshots/missions.png) / [アイコン](screenshots/icons.png) / [対戦のアイコン](screenshots/icons-battle.png) / [装備の破損](screenshots/gear-durability.png) / [校内ランキング](screenshots/school.png) / [学校コード未登録のエラー](screenshots/school-error.png) / [称号](screenshots/titles.png) / [着せ替えテーマ](screenshots/themes.png) / [じぶんで指定](screenshots/custom-theme.png) / [野田洋次郎（金）アイコン](screenshots/noda-gold.png) / [新規登録ボーナス](screenshots/welcome-modal.png) / [新規登録ボーナスとショップ](screenshots/welcome-coins.png) / [限定称号（プレイ獲得コイン専用）](screenshots/welcome-coins-titles.png) / [アカウント削除](screenshots/account-delete.png) / [ミセス全133曲（v52）](screenshots/mrs-all-songs-v52.png) / [2回目は別の曲（v52）](screenshots/mrs-all-songs-v52-2nd.png) / [CUTIE STREET メンバー別金称号とガチャ（v54）](screenshots/cutie-titles-v54.png) / [期間限定になった金称号8種（v55）](screenshots/cutie-titles-limited-v55.png) / [プレゼントの受取期限と新規ユーザー設定（v56）](screenshots/present-options-v56.png) / [期限付きプレゼントの表示（v56）](screenshots/present-expiry-v56.png) / [コイン倍率UP（v57）](screenshots/coin-boost-shop-v57.png) / [倍率発動の結果画面（v57）](screenshots/coin-boost-result-v57.png)
 
 ---
 
@@ -197,6 +197,23 @@ gh api -X POST repos/syoumahirata/typing-battle/pages \
 - 装備は対戦に即反映されます。HPバーの下に「攻撃 1.20× / HP 480 / 軽減 10%」のように表示され、相手の装備も同期されます（`hello` メッセージで最大HP・装備名を共有）。
 - **耐久（使用回数）**: コインで買う有料装備は **1回の購入で2戦ぶん**（2026-12-01 に5回から変更）。リアルタイム対戦を1戦終えるごとに装備中の有料装備の残り回数が1减り、ショップに「残り ○回」と出ます。0回になると壊れて所有から外れ、そのスロットは初期装備（無料）に戻ります（結果画面に「装備が壊れました」を表示）。初期装備とアイコンは回数無制限。
 - `coins` / `earnedCoins` / `ownedGear` / `equipped` は Firebase と LocalStorage の両方に保存されます。特別アカウント（`syoumahirata`）は初期コイン **99,999**（`earnedCoins` も 99,999）。
+
+### 🪙 コイン倍率UP（アイテムブースト・2026-12-04 の v=57 で追加）
+
+- ショップ最上部の **「🪙 コイン倍率UP」** で **5回分 3,000コイン**。買うたびに残り回数が **+5回** され、**何回でも買いだめ**できます（通常コインで購入。`earnedCoins <= coins` の整合は従来どおり）。
+- 買うと **ON** になり、コインを獲得するプレイ（ひとり練習・リアルタイム対戦・チーム戦）を終えるたびに **残り回数を1消費**して、獲得コインに倍率がかかります。**武器・防具・お守りとは別枠**で併用でき、OFFにすれば消費しません（0回になると自動でOFF）。ONのあいだはプレイ画面の上にも「🪙 コイン倍率UP ON（残り○回）」が出ます。
+- 倍率は **2〜10倍**。2倍が最も出やすく、10倍に向かって確率が下がります（合計100%）。「🎒 所持アイテム」とショップのパネルにも確率を表示しています（`js/gear.js` の `Gear.COIN_BOOST`）。
+
+| 倍率 | 2倍 | 3倍 | 4倍 | 5倍 | 6倍 | 7倍 | 8倍 | 9倍 | 10倍 |
+|---|---|---|---|---|---|---|---|---|---|
+| 確率 | 40% | 25% | 15% | 10% | 5% | 2.5% | 1.5% | 0.7% | 0.3% |
+
+- 結果画面に **「🪙 コイン倍率 ×5 発動！」「3,674 → 18,370 🪙」「残り 4回」** のように、何倍が発動したか・元コイン→倍率後・残り回数を表示します。
+- 残り回数とON/OFFは `coinBoostUses` / `coinBoostOn` / `coinBoostAt` として Firebase と LocalStorage に保存され、別の端末でも引き継がれます。
+
+![コイン倍率UP（v=57）](screenshots/coin-boost-shop-v57.png)
+
+![結果画面の倍率発動（v=57）](screenshots/coin-boost-result-v57.png)
 
 ## 🛒 ショップと 🎒 所持アイテム（画面を2つに分離）
 

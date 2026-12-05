@@ -421,7 +421,11 @@
         host.appendChild(this.buildTitlePanel('bag'));
         host.appendChild(this.buildThemePanel('bag'));
         this.buildGearPanels('bag').forEach(function (el) { host.appendChild(el); });
+        var boostBag = this.buildBoostPanel('bag');
+        if (boostBag) host.appendChild(boostBag);
       } else {
+        var boostShop = this.buildBoostPanel('shop');
+        if (boostShop) host.appendChild(boostShop);
         var lim = this.buildLimitedPanel();
         if (lim) host.appendChild(lim);
         host.appendChild(this.buildGachaPanel());
@@ -432,6 +436,38 @@
       }
 
       /* ---- 操作（描き直すたびに付け直す） ---- */
+      Array.prototype.forEach.call(host.querySelectorAll('[data-boost-buy]'), function (b) {
+        b.addEventListener('click', function () {
+          var st = Store.coinBoostState();
+          var def = Gear.COIN_BOOST;
+          UI.modal({
+            title: '🪙 コイン倍率UP を買いますか？',
+            html: '<p>' + def.price.toLocaleString() + ' コインで <b>5回分</b> 買い足します。</p>' +
+              '<p class="muted small">残り ' + st.uses + '回 → <b>' + (st.uses + def.uses) + '回</b>（買ったあとはONになります）</p>' +
+              '<p class="muted small">ONのあいだは、コインを獲得するプレイのたびに1回ぶん使って、獲得コインが2〜10倍になります。</p>',
+            actions: [
+              { label: '買う', cls: 'btn-primary', onClick: function () {
+                var r = Store.buyCoinBoost();
+                if (!r.ok) { UI.toast(r.error); return; }
+                Sfx.play('join');
+                UI.toast('🪙 コイン倍率UP 5回分を買いました（残り ' + r.uses + '回・ON）');
+                UI.renderShop();
+                UI.renderHeader();
+              } },
+              { label: 'キャンセル' }
+            ]
+          });
+        });
+      });
+      Array.prototype.forEach.call(host.querySelectorAll('[data-boost-toggle]'), function (b) {
+        b.addEventListener('click', function () {
+          var on = b.getAttribute('data-boost-toggle') === 'on';
+          var r = Store.setCoinBoostOn(on);
+          if (!r.ok) { UI.toast(r.error); return; }
+          UI.toast(on ? '🪙 コイン倍率UP を ON にしました' : 'コイン倍率UP を OFF にしました');
+          UI.renderShop();
+        });
+      });
       Array.prototype.forEach.call(host.querySelectorAll('[data-title]'), function (b) {
         b.addEventListener('click', function () {
           var id = b.getAttribute('data-title');
@@ -541,6 +577,51 @@
           UI.renderHeader();
         });
       });
+    },
+
+    /** 🪙 コイン倍率UP（5回分3,000コイン・買いだめOK・ONでプレイごとに1回消費） */
+    buildBoostPanel: function (mode) {
+      var bag = mode === 'bag';
+      var st = Store.coinBoostState();
+      var def = Gear.COIN_BOOST;
+      var p = Store.profile;
+      if (bag && st.uses <= 0 && !st.on) return null;   // 🎒 は持っているときだけ出す
+
+      var coins = Math.round(p.coins || 0);
+      var afford = coins >= def.price;
+      var rates = st.rates.map(function (r) {
+        var pct = (r.percent % 1 === 0) ? String(r.percent) : r.percent.toFixed(1);
+        return '<span class="br-chip' + (r.mult >= 8 ? ' is-rare' : '') + '">' + r.mult + '倍 <b>' + pct + '%</b></span>';
+      }).join('');
+
+      var toggleBtn = st.uses > 0
+        ? '<button class="btn btn-sm ' + (st.on ? 'btn-ghost' : 'btn-primary') + ' boost-toggle" data-boost-toggle="' + (st.on ? 'off' : 'on') + '">' +
+            (st.on ? 'OFFにする' : 'ONにしてプレイで使う') + '</button>'
+        : '<button class="btn btn-sm boost-toggle" data-boost-toggle="on" disabled>ONにしてプレイで使う</button>';
+
+      var buyBox = bag ? '' :
+        '<div class="boost-buy">' +
+          '<button class="btn btn-primary boost-buy-btn" data-boost-buy="1"' + (afford ? '' : ' disabled') + '>🪙 ' + def.price.toLocaleString() + ' で5回分買う</button>' +
+          (afford ? '' : '<small class="muted tiny">コインが足りません（あと ' + (def.price - coins).toLocaleString() + ' 🪙）</small>') +
+          '<small class="muted tiny">何回でも買いだめOK（買うたびに残り回数 ' + def.uses + '回ぶん増える）</small>' +
+        '</div>';
+
+      var panel = document.createElement('div');
+      panel.className = 'panel shop-panel boost-panel' + (st.on ? ' is-on' : '');
+      panel.innerHTML =
+        '<div class="panel-head"><h2>' + (bag ? '🎒 ' : '🛒 ') + '🪙 ' + esc(def.name) + '</h2>' +
+          '<span class="muted tiny">武器・防具・お守りとは別枠。ONにしておくと、コインを獲得するプレイ（練習・対戦・チーム戦）のたびに1回ぶん使って、獲得コインが2〜10倍！</span></div>' +
+        '<div class="boost-body">' +
+          '<div class="boost-status' + (st.on ? ' is-on' : '') + '">' +
+            '<span class="bs-label">' + (st.on ? 'ON（次のプレイで1回使用）' : (st.uses > 0 ? 'OFF（まだ使っていません）' : '未所持（0回）')) + '</span>' +
+            '<strong class="bs-uses">残り <b>' + st.uses + '</b> 回</strong>' +
+            '<span class="bs-pack">1パック ' + def.uses + '回分</span>' +
+          '</div>' +
+          buyBox +
+          '<div class="boost-rates"><span class="br-title">倍率と確率（合計100%）</span><div class="br-chips">' + rates + '</div></div>' +
+          '<div class="boost-actions">' + toggleBtn + '</div>' +
+        '</div>';
+      return panel;
     },
 
     /** 武器・防具・お守りのパネル（ショップ=未購入のみ / 所持アイテム=所持分を残り回数つきで） */
@@ -1805,6 +1886,25 @@
       }
       if ($('result-xp')) $('result-xp').textContent = '+' + payload.xp.toLocaleString();
       if ($('result-coins')) $('result-coins').textContent = '+' + (payload.coins || 0).toLocaleString();
+
+      // 🪙 コイン倍率UP の発動表示（何倍か・元コイン→倍率後・残り回数）
+      var boostBox = $('result-boost');
+      if (boostBox) {
+        var cb = payload.coinBoost;
+        if (cb && cb.activated) {
+          var leftTxt = cb.usesLeft > 0
+            ? '残り ' + cb.usesLeft + '回'
+            : 'この回で使い切りました（ショップで買い足せます）';
+          boostBox.hidden = false;
+          boostBox.innerHTML = '<span class="rb-head">🪙 コイン倍率 <b>×' + cb.mult + '</b> 発動！</span>' +
+            '<span class="rb-flow">' + Number(payload.coinsBase || 0).toLocaleString() +
+              ' → <b>' + Number(payload.coins || 0).toLocaleString() + '</b> 🪙</span>' +
+            '<span class="rb-left">' + leftTxt + '</span>';
+        } else {
+          boostBox.hidden = true;
+          boostBox.innerHTML = '';
+        }
+      }
       if ($('r-score')) $('r-score').textContent = payload.score.toLocaleString();
       if ($('r-wpm')) $('r-wpm').textContent = Math.round(payload.wpm);
       if ($('r-acc')) $('r-acc').textContent = payload.acc.toFixed(1) + '%';
