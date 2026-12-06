@@ -236,6 +236,68 @@
   function defaultThemes() { return [global.Theme ? Theme.DEFAULT : 'cyber']; }
   function themeOk(id) { return !!(global.Theme && Theme.find(id)); }
 
+  /* =========================================================
+     未知IDの保持（v=58）
+     ・カタログにないアイコン／称号／テーマ／装備のIDは「消さずに残す」
+     ・古いHTML・キャッシュ（カタログが古い版）で開いたときに、新しい版で
+       追加されたアイテムが所持リストから消え、クラウドへ上書きされるのを防ぐ
+     ・ここで行うのは重複排除と、廃止アイコンの引き継ぎ（ic_omori→緑）だけ
+     ========================================================= */
+  function keepIcons(arr) {
+    var out = [];
+    (Array.isArray(arr) ? arr : []).forEach(function (id) {
+      if (typeof id !== 'string' || !id) return;
+      var iid = iconId(id);
+      if (out.indexOf(iid) < 0) out.push(iid);
+    });
+    if (out.indexOf(Icon.DEFAULT) < 0) out.unshift(Icon.DEFAULT);
+    return out;
+  }
+  function keepTitles(arr) {
+    var out = [];
+    (Array.isArray(arr) ? arr : []).forEach(function (id) {
+      if (typeof id !== 'string' || !id) return;
+      var tid = (id === 't_song') ? 't_song_green' : id;   // 旧「好きな曲は〇〇」の引き継ぎ
+      if (out.indexOf(tid) < 0) out.push(tid);
+    });
+    return out;
+  }
+  function keepThemes(arr) {
+    var out = [];
+    (Array.isArray(arr) ? arr : []).forEach(function (id) {
+      if (typeof id !== 'string' || !id) return;
+      if (out.indexOf(id) < 0) out.push(id);
+    });
+    var def = defaultThemes()[0];
+    if (out.indexOf(def) < 0) out.unshift(def);
+    return out;
+  }
+  function keepGear(arr) {
+    var out = [];
+    (Array.isArray(arr) ? arr : []).forEach(function (id) {
+      if (typeof id !== 'string' || !id) return;
+      if (out.indexOf(id) < 0) out.push(id);
+    });
+    defaultOwned().forEach(function (id) { if (out.indexOf(id) < 0) out.unshift(id); });
+    return out;
+  }
+
+  /* 保存用：装着中のIDも未知ならそのまま残す（表示用の equippedIcon()/equippedTitle() は安全に戻す） */
+  function storedIcon() {
+    var p = data && data.profile;
+    var id = iconId((p && (p.equippedIcon || (p.equipped && p.equipped.icon))) || '');
+    return id || Icon.DEFAULT;
+  }
+  function storedTitle() {
+    var p = data && data.profile;
+    return (p && typeof p.equippedTitle === 'string') ? p.equippedTitle : '';
+  }
+  function storedTheme() {
+    var p = data && data.profile;
+    var id = p && p.equippedTheme;
+    return (typeof id === 'string' && id) ? id : (global.Theme ? Theme.DEFAULT : 'cyber');
+  }
+
   function defaults(name) {
     return {
       v: 3,
@@ -409,15 +471,15 @@
       bestWpm: p.bestWpm,
       coins: Math.max(0, Math.round(Number(p.coins) || 0)),
       earnedCoins: Math.min(Math.max(0, Math.round(Number(p.earnedCoins) || 0)), Math.max(0, Math.round(Number(p.coins) || 0))),
-      ownedGear: p.owned || [],
-      equipped: Object.assign({}, p.equipped || Gear.DEFAULTS, { icon: equippedIcon() }),
-      ownedIcons: ownedIcons(),
-      equippedIcon: equippedIcon(),
+      ownedGear: keepGear(p.owned),
+      equipped: Object.assign({}, p.equipped || Gear.DEFAULTS, { icon: storedIcon() }),
+      ownedIcons: keepIcons(p.ownedIcons),
+      equippedIcon: storedIcon(),
       iconUpdatedAt: p.iconUpdatedAt || 0,
-      ownedTitles: p.ownedTitles || [],
-      equippedTitle: equippedTitle(),
-      ownedThemes: ownedThemes(),
-      equippedTheme: equippedTheme(),
+      ownedTitles: keepTitles(p.ownedTitles),
+      equippedTitle: storedTitle(),
+      ownedThemes: keepThemes(p.ownedThemes),
+      equippedTheme: storedTheme(),
       themeUpdatedAt: p.themeUpdatedAt || 0,
       favoriteSong: p.favoriteSong || '',
       titleUpdatedAt: p.titleUpdatedAt || 0,
@@ -491,19 +553,20 @@
     // 旧データには「プレイ獲得」の区別がないため、所持コインをそのままプレイ獲得分として引き継ぐ
     if (typeof data.profile.earnedCoins !== 'number') data.profile.earnedCoins = Math.max(0, Math.round(data.profile.coins || 0));
     if (!Array.isArray(data.profile.owned) || !data.profile.owned.length) data.profile.owned = defaultOwned();
+    data.profile.owned = keepGear(data.profile.owned);   // 未知の装備IDも消さない（v=58）
     if (!data.profile.equipped) data.profile.equipped = defaults('').profile.equipped;
 
     // 旧データ移行（アイコン）
     if (!Array.isArray(data.profile.ownedIcons) || !data.profile.ownedIcons.length) data.profile.ownedIcons = defaultIcons();
-    // 廃止した無印の大森元貴(ic_omori)を持っていたら緑背景版へ引き継ぐ
-    data.profile.ownedIcons = data.profile.ownedIcons.map(iconId).filter(function (id, i, a) { return a.indexOf(id) === i; });
-    data.profile.equippedIcon = iconId(data.profile.equippedIcon);
-    if (data.profile.equipped && !data.profile.equipped.icon) data.profile.equipped.icon = data.profile.equippedIcon;
-    if (data.profile.ownedIcons.indexOf(Icon.DEFAULT) < 0) data.profile.ownedIcons.unshift(Icon.DEFAULT);
-    if (!Icon.find(data.profile.equippedIcon)) {
-      var legacyIcon = data.profile.equipped && data.profile.equipped.icon;
-      data.profile.equippedIcon = Icon.find(legacyIcon) ? legacyIcon : Icon.DEFAULT;
+    // 廃止した無印の大森元貴(ic_omori)を持っていたら緑背景版へ引き継ぐ。
+    // 未知のID（別の版で追加されたアイコン）は消さずにそのまま保持する（v=58）
+    data.profile.ownedIcons = keepIcons(data.profile.ownedIcons);
+    data.profile.equippedIcon = iconId(data.profile.equippedIcon || '');
+    if (!data.profile.equippedIcon) {
+      var legacyIcon = iconId((data.profile.equipped && data.profile.equipped.icon) || '');
+      data.profile.equippedIcon = legacyIcon || Icon.DEFAULT;
     }
+    if (data.profile.equipped) data.profile.equipped.icon = data.profile.equippedIcon;
     if (typeof data.profile.iconUpdatedAt !== 'number') data.profile.iconUpdatedAt = 0;
 
     // 旧データ移行（有料装備の使用回数：未設定なら2回）
@@ -529,15 +592,11 @@
 
     // 旧データ移行（称号）
     if (!Array.isArray(data.profile.ownedTitles)) data.profile.ownedTitles = [];
-    // 旧「好きな曲は〇〇」(t_song) は緑バージョンへ引き継ぐ（買った人の損をしない）
-    var legacySongAt = data.profile.ownedTitles.indexOf('t_song');
-    if (legacySongAt >= 0) {
-      data.profile.ownedTitles.splice(legacySongAt, 1);
-      if (data.profile.ownedTitles.indexOf('t_song_green') < 0) data.profile.ownedTitles.push('t_song_green');
-      if (data.profile.equippedTitle === 't_song') data.profile.equippedTitle = 't_song_green';
-    }
-    data.profile.ownedTitles = data.profile.ownedTitles.filter(function (id) { return !!Title.find(id); });
-    if (!Title.find(data.profile.equippedTitle)) data.profile.equippedTitle = '';
+    // 旧「好きな曲は〇〇」(t_song) は緑バージョンへ引き継ぐ（買った人の損をしない）。
+    // 未知のID（別の版で追加された称号）は消さずにそのまま保持する（v=58）
+    data.profile.ownedTitles = keepTitles(data.profile.ownedTitles);
+    if (data.profile.equippedTitle === 't_song') data.profile.equippedTitle = 't_song_green';
+    if (typeof data.profile.equippedTitle !== 'string') data.profile.equippedTitle = '';
     if (typeof data.profile.favoriteSong !== 'string') data.profile.favoriteSong = '';
     if (typeof data.profile.titleUpdatedAt !== 'number') data.profile.titleUpdatedAt = 0;
     // 旧データ移行（登録日時：無い場合は 0＝十分古いユーザーとして扱う）
@@ -546,9 +605,8 @@
     if (!Array.isArray(data.profile.hiddenPresents)) data.profile.hiddenPresents = [];
     // 旧データ移行（着せ替えテーマ）
     if (!Array.isArray(data.profile.ownedThemes)) data.profile.ownedThemes = defaultThemes();
-    data.profile.ownedThemes = data.profile.ownedThemes.filter(themeOk);
-    if (data.profile.ownedThemes.indexOf(defaultThemes()[0]) < 0) data.profile.ownedThemes.unshift(defaultThemes()[0]);
-    if (!themeOk(data.profile.equippedTheme) || data.profile.ownedThemes.indexOf(data.profile.equippedTheme) < 0) {
+    data.profile.ownedThemes = keepThemes(data.profile.ownedThemes);   // 未知のテーマIDも消さない（v=58）
+    if (typeof data.profile.equippedTheme !== 'string' || !data.profile.equippedTheme) {
       data.profile.equippedTheme = defaultThemes()[0];
     }
     if (typeof data.profile.themeUpdatedAt !== 'number') data.profile.themeUpdatedAt = 0;
@@ -847,17 +905,9 @@
       p.strippedAt = c.strippedAt;
       p.coins = Math.max(0, Math.round(Number(c.coins) || 0));
       p.earnedCoins = Math.max(0, Math.round(Number(c.earnedCoins) || 0));
-      if (Array.isArray(c.ownedGear)) {
-        p.owned = c.ownedGear.filter(function (id) { return !!Gear.findAny(id); });
-        if (!p.owned.length) p.owned = defaultOwned();
-      }
-      if (Array.isArray(c.ownedIcons)) {
-        p.ownedIcons = c.ownedIcons.filter(function (id) { return !!Icon.find(id); });
-        if (p.ownedIcons.indexOf(Icon.DEFAULT) < 0) p.ownedIcons.unshift(Icon.DEFAULT);
-      }
-      if (Array.isArray(c.ownedTitles)) {
-        p.ownedTitles = c.ownedTitles.filter(function (id) { return !!Title.find(id); });
-      }
+      if (Array.isArray(c.ownedGear)) p.owned = keepGear(c.ownedGear);
+      if (Array.isArray(c.ownedIcons)) p.ownedIcons = keepIcons(c.ownedIcons);
+      if (Array.isArray(c.ownedTitles)) p.ownedTitles = keepTitles(c.ownedTitles);
       if (c.gearUses && typeof c.gearUses === 'object') {
         p.gearUses = Object.assign({}, c.gearUses);
         p.gearUsesAt = Number(c.gearUsesAt) || Date.now();
@@ -869,8 +919,8 @@
       if (c.equipped && typeof c.equipped === 'object') {
         p.equipped = Object.assign({}, Gear.DEFAULTS, safeEquipped(c.equipped));
       }
-      if (c.equippedIcon !== undefined) p.equippedIcon = Icon.find(iconId(c.equippedIcon)) ? iconId(c.equippedIcon) : Icon.DEFAULT;
-      if (c.equippedTitle !== undefined) p.equippedTitle = Title.find(c.equippedTitle) ? c.equippedTitle : '';
+      if (c.equippedIcon !== undefined) p.equippedIcon = iconId(c.equippedIcon || '') || Icon.DEFAULT;
+      if (c.equippedTitle !== undefined) p.equippedTitle = (typeof c.equippedTitle === 'string') ? c.equippedTitle : '';
       changed = true;
     }
     if (typeof c.xp === 'number' && c.xp > p.xp) {
@@ -906,23 +956,24 @@
       if (!Array.isArray(p.ownedIcons) || !p.ownedIcons.length) p.ownedIcons = defaultIcons();
       c.ownedIcons.forEach(function (id) {
         var iid = iconId(id);
-        if (Icon.find(iid) && p.ownedIcons.indexOf(iid) < 0) { p.ownedIcons.push(iid); changed = true; }
+        if (iid && p.ownedIcons.indexOf(iid) < 0) { p.ownedIcons.push(iid); changed = true; }   // 未知IDも取り込む（v=58）
       });
     }
     if (Array.isArray(c.ownedTitles)) {
       if (!Array.isArray(p.ownedTitles)) p.ownedTitles = [];
       c.ownedTitles.forEach(function (id) {
-        if (Title.find(id) && p.ownedTitles.indexOf(id) < 0) { p.ownedTitles.push(id); changed = true; }
+        var tid = (id === 't_song') ? 't_song_green' : id;
+        if (typeof tid === 'string' && tid && p.ownedTitles.indexOf(tid) < 0) { p.ownedTitles.push(tid); changed = true; }   // 未知IDも取り込む（v=58）
       });
     }
     /* ---- 着せ替えテーマ（所持は合流、装着は新しい方を採用） ---- */
     if (!Array.isArray(p.ownedThemes)) p.ownedThemes = defaultThemes();
     if (Array.isArray(c.ownedThemes)) {
       c.ownedThemes.forEach(function (id) {
-        if (themeOk(id) && p.ownedThemes.indexOf(id) < 0) { p.ownedThemes.push(id); changed = true; }
+        if (typeof id === 'string' && id && p.ownedThemes.indexOf(id) < 0) { p.ownedThemes.push(id); changed = true; }   // 未知IDも取り込む（v=58）
       });
     }
-    var cloudTheme = themeOk(c.equippedTheme) ? c.equippedTheme : '';
+    var cloudTheme = (typeof c.equippedTheme === 'string') ? c.equippedTheme : '';
     if (cloudTheme && p.ownedThemes.indexOf(cloudTheme) >= 0 && cloudTheme !== p.equippedTheme) {
       var themeAt = Number(c.themeUpdatedAt) || 0;
       var myThemeAt = Number(p.themeUpdatedAt) || 0;
@@ -932,7 +983,7 @@
         changed = true;
       }
     }
-    var cloudTitle = Title.find(c.equippedTitle) ? c.equippedTitle : '';
+    var cloudTitle = (typeof c.equippedTitle === 'string') ? c.equippedTitle : '';
     if ((Number(c.titleUpdatedAt) || 0) > (Number(p.titleUpdatedAt) || 0)) {
       p.equippedTitle = cloudTitle;
       p.favoriteSong = String(c.favoriteSong || '').slice(0, 24);
@@ -975,8 +1026,8 @@
       p.coinBoostAt = boostCloudAt;
       changed = true;
     }
-    var cloudIcon = c.equippedIcon || (c.equipped && c.equipped.icon) || '';
-    if (Icon.find(cloudIcon) && cloudIcon !== p.equippedIcon) {
+    var cloudIcon = iconId(c.equippedIcon || (c.equipped && c.equipped.icon) || '');
+    if (cloudIcon && cloudIcon !== p.equippedIcon) {
       var cloudAt = Number(c.iconUpdatedAt) || 0;
       var localAt = Number(p.iconUpdatedAt) || 0;
       if (cloudAt > localAt || (localAt === 0 && (!p.equippedIcon || p.equippedIcon === Icon.DEFAULT))) {
@@ -1251,10 +1302,11 @@
     if (Array.isArray(crec.ownedTitles)) {
       if (!Array.isArray(local.profile.ownedTitles)) local.profile.ownedTitles = [];
       crec.ownedTitles.forEach(function (id) {
-        if (Title.find(id) && local.profile.ownedTitles.indexOf(id) < 0) local.profile.ownedTitles.push(id);
+        var tid = (id === 't_song') ? 't_song_green' : id;
+        if (typeof tid === 'string' && tid && local.profile.ownedTitles.indexOf(tid) < 0) local.profile.ownedTitles.push(tid);   // 未知IDも引き継ぐ（v=58）
       });
     }
-    if (Title.find(crec.equippedTitle) && (Number(crec.titleUpdatedAt) || 0) >= (Number(local.profile.titleUpdatedAt) || 0)) {
+    if (typeof crec.equippedTitle === 'string' && crec.equippedTitle && (Number(crec.titleUpdatedAt) || 0) >= (Number(local.profile.titleUpdatedAt) || 0)) {
       local.profile.equippedTitle = crec.equippedTitle;
       local.profile.favoriteSong = String(crec.favoriteSong || '').slice(0, 24);
       local.profile.titleUpdatedAt = Number(crec.titleUpdatedAt) || 0;
@@ -1274,12 +1326,12 @@
       if (!Array.isArray(local.profile.ownedIcons) || !local.profile.ownedIcons.length) local.profile.ownedIcons = defaultIcons();
       crec.ownedIcons.forEach(function (id) {
         var iid = iconId(id);
-        if (Icon.find(iid) && local.profile.ownedIcons.indexOf(iid) < 0) local.profile.ownedIcons.push(iid);
+        if (iid && local.profile.ownedIcons.indexOf(iid) < 0) local.profile.ownedIcons.push(iid);   // 未知IDも引き継ぐ（v=58）
       });
     }
-    var cIcon = crec.equippedIcon || (crec.equipped && crec.equipped.icon) || '';
-    if (Icon.find(cIcon) && !Icon.find(local.profile.equippedIcon)) local.profile.equippedIcon = cIcon;
-    if (Icon.find(cIcon) && (Number(crec.iconUpdatedAt) || 0) > (Number(local.profile.iconUpdatedAt) || 0)) {
+    var cIcon = iconId(crec.equippedIcon || (crec.equipped && crec.equipped.icon) || '');
+    if (cIcon && !local.profile.equippedIcon) local.profile.equippedIcon = cIcon;
+    if (cIcon && (Number(crec.iconUpdatedAt) || 0) > (Number(local.profile.iconUpdatedAt) || 0)) {
       local.profile.equippedIcon = cIcon;
       local.profile.iconUpdatedAt = Number(crec.iconUpdatedAt) || 0;
     }
@@ -1287,10 +1339,10 @@
     if (!Array.isArray(local.profile.ownedThemes)) local.profile.ownedThemes = defaultThemes();
     if (Array.isArray(crec.ownedThemes)) {
       crec.ownedThemes.forEach(function (id) {
-        if (themeOk(id) && local.profile.ownedThemes.indexOf(id) < 0) local.profile.ownedThemes.push(id);
+        if (typeof id === 'string' && id && local.profile.ownedThemes.indexOf(id) < 0) local.profile.ownedThemes.push(id);   // 未知IDも引き継ぐ（v=58）
       });
     }
-    var cTheme = themeOk(crec.equippedTheme) ? crec.equippedTheme : '';
+    var cTheme = (typeof crec.equippedTheme === 'string') ? crec.equippedTheme : '';
     if (cTheme && local.profile.ownedThemes.indexOf(cTheme) >= 0 &&
         (Number(crec.themeUpdatedAt) || 0) >= (Number(local.profile.themeUpdatedAt) || 0)) {
       local.profile.equippedTheme = cTheme;
@@ -1783,14 +1835,15 @@
       }
       if (g.iconId) {
         var gotIcon = iconId(g.iconId);
-        if (Icon.find(gotIcon) && p.ownedIcons.indexOf(gotIcon) < 0) {
-          p.ownedIcons.push(gotIcon);
-          items.push('🎨 ' + Icon.find(gotIcon).name);
+        if (gotIcon && p.ownedIcons.indexOf(gotIcon) < 0) {
+          p.ownedIcons.push(gotIcon);   // 未知のアイコンIDも消さずに受け取る（v=58）
+          var foundIcon = Icon.find(gotIcon);
+          items.push('🎨 ' + (foundIcon ? foundIcon.name : gotIcon));
         }
       }
-      if (g.titleId && Title.find(g.titleId) && p.ownedTitles.indexOf(g.titleId) < 0) {
-        p.ownedTitles.push(g.titleId);
-        items.push('🏷️ ' + Title.text(g.titleId, ''));
+      if (g.titleId && p.ownedTitles.indexOf(g.titleId) < 0) {
+        p.ownedTitles.push(g.titleId);   // 未知の称号IDも消さずに受け取る（v=58）
+        items.push('🏷️ ' + (Title.find(g.titleId) ? Title.text(g.titleId, '') : g.titleId));
       }
       if (g.gearId) {
         var f = Gear.findAny(g.gearId);

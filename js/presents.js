@@ -89,6 +89,27 @@
     return Math.min(v, max);
   }
 
+  /**
+   * プレゼントに入れるアイコン／称号IDを整える。
+   * ・既知で無料のもの（配れないもの）は外す
+   * ・未知のID（別の版で追加されたアイテム）は消さずに残す（v=58）
+   *   └ 古いHTMLで受け取っても、新しい称号・アイコンが失われないように
+   */
+  function keepIconId(id) {
+    var s = String(id || '');
+    if (!s) return '';
+    var it = Icon.find(s);
+    if (!it) return s;
+    return it.price > 0 ? s : '';
+  }
+  function keepTitleId(id) {
+    var s = String(id || '');
+    if (!s) return '';
+    var t = Title.find(s);
+    if (!t) return s;
+    return t.price > 0 ? s : '';
+  }
+
   /** 保存・表示できる形に整える（送信側・受信側の両方で使う） */
   function clean(gift, fromName) {
     var g = gift || {};
@@ -99,8 +120,8 @@
       message: String(g.message || '').slice(0, MAX_MESSAGE),
       coins: toInt(g.coins, MAX_COINS),
       coinType: g.coinType === 'earned' ? 'earned' : 'coins',
-      iconId: Icon.find(g.iconId) && Icon.find(g.iconId).price > 0 ? g.iconId : '',
-      titleId: Title.find(g.titleId) && Title.find(g.titleId).price > 0 ? g.titleId : '',
+      iconId: keepIconId(g.iconId),
+      titleId: keepTitleId(g.titleId),
       gearId: '',
       gearUses: 0,
       from: String(g.from || fromName || '').slice(0, 16),
